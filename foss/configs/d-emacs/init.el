@@ -1150,7 +1150,7 @@ images."
 
   (org-agenda-custom-commands
    '(;; Default dashboard — opens on startup
-     ("a" "Today"
+     ("A" "Today"
       ((agenda "" ((org-agenda-span 1)))))
 
      ;; Pure work view —  during work hours
@@ -1188,112 +1188,54 @@ images."
   :custom
   (org-capture-templates
    `(
-     ;; j: zero friction. No tag prompt. Just type. File later.
      ("j" "Quick thought → foss datetree" entry
       (file+olp+datetree "foss.org")
-      "* %<%H:%M> %?
-:PROPERTIES:
-:ID:       %(org-id-new)
-:FROM:     %a
-:END:"
+      "%(tempel-insert 'foss-quick)"
       :empty-lines 1)
 
-     ;; FOSS WORK (prefix: f)
      ("f" "FOSS")
 
-     ;; ft: creates a scheduled TODO — shows up in agenda immediately
      ("ft" "FOSS Task" entry
       (file+olp+datetree "foss.org")
-      "* TODO %^{Task} :foss@task:
-SCHEDULED: %t
-:PROPERTIES:
-:ID:       %(org-id-new)
-:EFFORT:   %^{Effort (h:mm)|0:30|1:00|2:00|3:00}
-:END:
-%?"
+      "%(tempel-insert 'foss-task)"
       :empty-lines 1)
 
-     ;; fm: structured meeting note — fills itself
      ("fm" "FOSS Meeting" entry
       (file+olp+datetree "foss.org")
-      "* %^{Meeting title} :foss@meeting:
-:PROPERTIES:
-:ID:       %(org-id-new)
-:DATE:     %t
-:ATTENDEES: %^{Attendees}
-:END:
-
-** Agenda
-%?
-
-** Notes
-
-** Action Items
-- [ ] "
+      "%(tempel-insert 'foss-meeting)"
       :empty-lines 1)
 
-     ;; fs: daily standup — open every morning, fill in 2 min
      ("fs" "FOSS Standup" entry
       (file+olp+datetree "foss.org")
-      "* %<%H:%M> Standup :foss@checkin:
-:PROPERTIES:
-:ID:       %(org-id-new)
-:END:
-
-Yesterday: %^{Yesterday}
-Today: %?
-Blocker: "
+      "%(tempel-insert 'foss-standup)"
       :empty-lines 1)
 
-     ;; fl: log / note mid-work — no tag prompt, context from FROM
      ("fl" "FOSS Log / Note" entry
       (file+olp+datetree "foss.org")
-      "* %<%H:%M> %? :foss@log:
-:PROPERTIES:
-:ID:       %(org-id-new)
-:FROM:     %a
-:END:
-%i"
+      "%(tempel-insert 'foss-log)"
       :empty-lines 1)
 
-     ;; fd: decision record — most valuable for future
      ("fd" "FOSS Decision" entry
       (file+olp+datetree "foss.org")
-      "* %^{Decision} :foss@decision:
-:PROPERTIES:
-:ID:       %(org-id-new)
-:DATE:     %t
-:END:
-
-Chosen: %?
-
-Reasons:
--
-
-Tradeoff accepted:"
+      "%(tempel-insert 'foss-decision)"
       :empty-lines 1)
 
-     ;; PERSONAL (prefix: d)
-     ;; d-brain gets tag prompt — personal notes benefit from tagging
+     ("f1" "FOSS 1-on-1 Check-In Call" entry
+      (file+olp+datetree "foss.org")
+      "%(tempel-insert 'foss-1on1)"
+      :empty-lines 1
+      :jump-to-captured t)
+
      ("d" "D Brain" entry
       (file+olp+datetree "d-brain.org")
-      "* %<%H:%M> %? %^G
-:PROPERTIES:
-:ID:       %(org-id-new)
-:FROM:     %a
-:END:
-%i"
+      "%(tempel-insert 'brain-entry)"
       :empty-lines 1)
 
-     ;; i: inbox for rough thoughts — no structure, no friction
      ("i" "Inbox (rough)" entry
       (file "inbox.org")
-      "* %?  :z@seed:
-%U
-%i %a"
+      "%(tempel-insert 'inbox-entry)"
       :empty-lines 1)
 
-     ;; BLOG (prefix: b)
      ("b" "Blog")
 
      ("bb" "Blog Post" plain
@@ -1303,28 +1245,65 @@ Tradeoff accepted:"
               (expand-file-name
                (concat d/capture-blog-filename ".org")
                "~/d-git/d-site/content/posts/")))
-      "#+title: %(identity d/capture-blog-title)
-#+date: %<%Y-%m-%d>
-#+tags[]: %^{Tags (space separated)}
-#+draft: true
-
-%?"
+      "%(tempel-insert 'blog-post)"
       :jump-to-captured t
       :empty-lines-after 1)
 
      ("bi" "Blog Idea / Seed" entry
       (file+headline "~/d-git/d-site/README.org" "Ideas")
-      "* %^{Idea title}
-:PROPERTIES:
-:DATE: %U
-:SOURCE: %a
-:END:
-%?"
+      "%(tempel-insert 'blog-idea)"
       :empty-lines 1)
 
      ("bp" "Blog Task" checkitem
       (file+headline "~/d-git/d-site/README.org" "Tasks")
-      "[ ] %? %U")
+      "%(tempel-insert 'blog-task)")
+
+     ("fw" "FOSS Engineering")
+
+     ("fwb" "Bug / Investigation Log" entry
+      (file+olp+datetree "foss.org")
+      "%(tempel-insert 'bug-log)"
+      :empty-lines 1)
+
+     ("fwr" "Retrospective" entry
+      (file+olp+datetree "foss.org")
+      "%(tempel-insert 'retro)"
+      :empty-lines 1)
+
+     ("fwp" "PR / Code Review Note" entry
+      (file+olp+datetree "foss.org")
+      "%(tempel-insert 'pr-review)"
+      :empty-lines 1)
+
+     ("fww" "Weekly Review" entry
+      (file+olp+datetree "foss.org")
+      "%(tempel-insert 'weekly-review)"
+      :empty-lines 1
+      :jump-to-captured t)
+
+     ("n" "Notes")
+
+     ("nt" "TIL — Today I Learned" entry
+      (file+olp+datetree "d-brain.org")
+      "%(tempel-insert 'til)"
+      :empty-lines 1)
+
+     ("nr" "Reading Note (book / article)" entry
+      (file+olp+datetree "d-brain.org")
+      "%(tempel-insert 'read-note)"
+      :empty-lines 1
+      :jump-to-captured t)
+
+     ("na" "Atomic Note — one idea" entry
+      (file+olp+datetree "d-brain.org")
+      "%(tempel-insert 'atomic-note)"
+      :empty-lines 1)
+
+     ("m" "Media — Anime / Manga / Movie / KDrama" entry
+      (file+olp+datetree "d-brain.org")
+      "%(tempel-insert 'media)"
+      :empty-lines 1
+      :jump-to-captured t)
 
      ("c" "Contact" entry (file "contacts.org")
       "* %(tempel-insert 'contact)")

@@ -6174,6 +6174,241 @@ Pipewire setup, just these lines enough to make sane default for it
     "#+reveal_extra_css: ./local.scss" n n p
     )
   #+end_src
+
+******* Org Note taking templates
+- I feel than capture templates, tempel can be more extended and easier.
+  Single source of truth anywhere.
+  
+#+begin_src emacs-lisp
+  (foss-quick
+   "* " (format-time-string "%H:%M") " " p n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n
+   q)
+
+  (foss-task
+   "* TODO " (p "Task title" task) " :foss@task:" n
+   "SCHEDULED: " (format-time-string "[%Y-%m-%d %a]") n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":EFFORT:   " (p "1:00") n
+   ":END:" n
+   q)
+
+  (foss-meeting
+   "* " (p "Meeting title" title) " :foss@meeting:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
+   ":ATTENDEES: " p n
+   ":END:" n n
+   "+ *Agenda*" n
+   p n n
+   "+ *Notes*" n
+   p n n
+   "+ *Action Items*" n
+   "- [ ] " q)
+
+  (foss-standup
+   "* " (format-time-string "%H:%M") " Standup :foss@checkin:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n n
+   "- Yesterday :: " p n
+   "- Today :: " p n
+   "- Blocker :: " q)
+
+  (foss-log
+   "* " (format-time-string "%H:%M") " " p " :foss@log:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n
+   r n
+   q)
+
+  (foss-decision
+   "* " (p "Decision" decision) " :foss@decision:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
+   ":END:" n n
+   "- Chosen :: " p n n
+   "- Reasons ::" n
+   "- " p n n
+   "- Tradeoff accepted :: " q)
+
+  (foss-1on1
+   "* " (format-time-string "%H:%M") " 1-on-1 Call Rahul  :foss@checkin:foss@meeting:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
+   ":END:" n n
+   "+ *Progress I Shared*" n
+   "- " p n n
+   "+ *Tasks Assigned*" n
+   "- [ ] " p n
+   "- [ ] " p n
+   "- [ ] " p n n
+   "+ *ASAP / Priorities Discussed*" n
+   "- " p n n
+   "+ *Changes Required*" n
+   "- " p n q)
+
+  (brain-entry
+   "* " (format-time-string "%H:%M") " " p "  :" (p "tag") ":" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n
+   r n
+   q)
+
+  (inbox-entry
+   "* " p "  :z@seed:" n
+   (format-time-string "[%Y-%m-%d %a %H:%M]") n
+   r n
+   q)
+
+  ;; blog-post: used by bb capture after file is created
+  (blog-post
+   "#+title: " (identity d/capture-blog-title) n
+   "#+date: " (format-time-string "%Y-%m-%d") n
+   "#+tags[]: " p n
+   "#+draft: true" n n
+   q)
+
+  (blog-idea
+   "* " (p "Idea title") n
+   ":PROPERTIES:" n
+   ":DATE: " (format-time-string "[%Y-%m-%d %a %H:%M]") n
+   ":SOURCE: " p n
+   ":END:" n
+   q)
+
+  (blog-task
+   "[ ] " p " " (format-time-string "[%Y-%m-%d %a]") n)
+#+end_src
+
+- Additional templates based on context
+#+begin_src emacs-lisp
+
+  ;; Book / article reading note — use when starting to read something
+  (read-note
+   "* " (p "Title" title) " :t@read:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":AUTHOR:   " p n
+   ":URL:      " p n
+   ":STARTED:  " (format-time-string "[%Y-%m-%d %a]") n
+   ":END:" n n
+   "+ *Key Ideas*" n
+   "- " p n n
+   "+ *Quotes*" n
+   "#+begin_quote" n
+   p n
+   "#+end_quote" n n
+   "+ *My Reaction*" n
+   q)
+
+  ;; Atomic note — one idea, self-contained, good for things worth keeping
+  (atomic-note
+   "* " (p "One-line idea title" title) n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":CREATED:  " (format-time-string "[%Y-%m-%d %a %H:%M]") n
+   ":END:" n n
+   p n n
+   "+ Why This Matters" n
+   q)
+
+  ;; Weekly review — Sunday ritual
+  (weekly-review
+   "* " (format-time-string "Week %W review — %Y-%m-%d") " :foss@log:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n n
+   "+ *Shipped / Done*" n
+   "- " p n n
+   "+ *Incomplete / Rolled Over*" n
+   "- " p n n
+   "+ *Blockers Encountered*" n
+   "- " p n n
+   "+ *What I Learned*" n
+   "- " p n n
+   "+ *Next Week Focus*" n
+   "- " q)
+
+  ;; Bug / issue investigation log — captures reproduce steps + root cause
+  (bug-log
+   "* " (p "Bug title" bug) " :foss@frappe:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
+   ":END:" n n
+   "Reproduced: " p n n
+   "Root cause: " p n n
+   "Fix: " p n n
+   "#+begin_src " (p "python") n
+   p n
+   "#+end_src" n n
+   "Status: " q)
+
+  ;; TIL — Today I Learned, quick insight capture
+  (til
+   "* TIL: " p " :foss@log:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
+   ":END:" n
+   p n n
+   "Source: " q)
+
+  ;; PR / code review note — when reviewing others' code
+  (pr-review
+   "* PR: " (p "PR title / number") " :foss@report:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
+   ":END:" n n
+   "Summary: " p n n
+   "Concerns:" n
+   "- " p n n
+   "Approved: " (p "yes/no/needs-changes") n
+   "Notes: " q)
+
+  (media
+   "* " (p "Title" title) "  :"
+   (p (completing-read "Type: " '("anime" "manga" "light-novel" "kdrama" "movie" "series")) "type")
+   ":" n
+   ":PROPERTIES:" n
+   ":ID:          " (org-id-new) n
+   ":TYPE:        " (s type) n
+   ":STATUS:      " (p (completing-read "Status: " '("watching" "reading" "completed" "dropped" "on-hold" "plan-to-watch"))) n
+   ":RATING:      " (p "★★★★☆  (4/5)") n
+   ":EPISODES:    " p n   ;; e.g. "12" or "1-24" or "ongoing"
+   ":GENRE:       " p n
+   ":YEAR:        " p n
+   ":IMDB:        " p n
+   ":MAL:         " p n   ;; MyAnimeList
+   ":DRAMALIST:   " p n   ;; MyDramaList
+   ":SOURCE:      " p n   ;; who/where recommended — friend, reddit, youtube
+   ":STARTED:     " (format-time-string "[%Y-%m-%d %a]") n
+   ":FINISHED:    " p n
+   ":END:" n n
+   "+ *First Impression*" n
+   p n n
+   "+ *What I Liked*" n
+   "- " p n n
+   "+ *What I Disliked*" n
+   "- " p n n
+   "+ *Favourite Moments / Scenes*" n
+   "- " p n n
+   "+ *Characters*" n
+   "- " p n n
+   "+ *Overall Verdict*" n
+   q)
+#+end_src
+
 ****** markdown-templates
   #+begin_src emacs-lisp
     markdown-mode
@@ -7653,7 +7888,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
       (org-agenda-custom-commands
        '(;; Default dashboard — opens on startup
-         ("a" "Today"
+         ("A" "Today"
           ((agenda "" ((org-agenda-span 1)))))
 
          ;; Pure work view —  during work hours
@@ -7696,112 +7931,54 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       :custom
       (org-capture-templates
        `(
-         ;; j: zero friction. No tag prompt. Just type. File later.
          ("j" "Quick thought → foss datetree" entry
           (file+olp+datetree "foss.org")
-          "* %<%H:%M> %?
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :FROM:     %a
-    :END:"
+          "%(tempel-insert 'foss-quick)"
           :empty-lines 1)
 
-         ;; FOSS WORK (prefix: f)
          ("f" "FOSS")
 
-         ;; ft: creates a scheduled TODO — shows up in agenda immediately
          ("ft" "FOSS Task" entry
           (file+olp+datetree "foss.org")
-          "* TODO %^{Task} :foss@task:
-    SCHEDULED: %t
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :EFFORT:   %^{Effort (h:mm)|0:30|1:00|2:00|3:00}
-    :END:
-    %?"
+          "%(tempel-insert 'foss-task)"
           :empty-lines 1)
 
-         ;; fm: structured meeting note — fills itself
          ("fm" "FOSS Meeting" entry
           (file+olp+datetree "foss.org")
-          "* %^{Meeting title} :foss@meeting:
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :DATE:     %t
-    :ATTENDEES: %^{Attendees}
-    :END:
-
-    ,** Agenda
-    %?
-
-    ,** Notes
-
-    ,** Action Items
-    - [ ] "
+          "%(tempel-insert 'foss-meeting)"
           :empty-lines 1)
 
-         ;; fs: daily standup — open every morning, fill in 2 min
          ("fs" "FOSS Standup" entry
           (file+olp+datetree "foss.org")
-          "* %<%H:%M> Standup :foss@checkin:
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :END:
-
-    Yesterday: %^{Yesterday}
-    Today: %?
-    Blocker: "
+          "%(tempel-insert 'foss-standup)"
           :empty-lines 1)
 
-         ;; fl: log / note mid-work — no tag prompt, context from FROM
          ("fl" "FOSS Log / Note" entry
           (file+olp+datetree "foss.org")
-          "* %<%H:%M> %? :foss@log:
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :FROM:     %a
-    :END:
-    %i"
+          "%(tempel-insert 'foss-log)"
           :empty-lines 1)
 
-         ;; fd: decision record — most valuable for future
          ("fd" "FOSS Decision" entry
           (file+olp+datetree "foss.org")
-          "* %^{Decision} :foss@decision:
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :DATE:     %t
-    :END:
-
-    Chosen: %?
-
-    Reasons:
-    -
-
-    Tradeoff accepted:"
+          "%(tempel-insert 'foss-decision)"
           :empty-lines 1)
 
-         ;; PERSONAL (prefix: d)
-         ;; d-brain gets tag prompt — personal notes benefit from tagging
+         ("f1" "FOSS 1-on-1 Check-In Call" entry
+          (file+olp+datetree "foss.org")
+          "%(tempel-insert 'foss-1on1)"
+          :empty-lines 1
+          :jump-to-captured t)
+
          ("d" "D Brain" entry
           (file+olp+datetree "d-brain.org")
-          "* %<%H:%M> %? %^G
-    :PROPERTIES:
-    :ID:       %(org-id-new)
-    :FROM:     %a
-    :END:
-    %i"
+          "%(tempel-insert 'brain-entry)"
           :empty-lines 1)
 
-         ;; i: inbox for rough thoughts — no structure, no friction
          ("i" "Inbox (rough)" entry
           (file "inbox.org")
-          "* %?  :z@seed:
-    %U
-    %i %a"
+          "%(tempel-insert 'inbox-entry)"
           :empty-lines 1)
 
-         ;; BLOG (prefix: b)
          ("b" "Blog")
 
          ("bb" "Blog Post" plain
@@ -7811,28 +7988,65 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                   (expand-file-name
                    (concat d/capture-blog-filename ".org")
                    "~/d-git/d-site/content/posts/")))
-          "#+title: %(identity d/capture-blog-title)
-    ,#+date: %<%Y-%m-%d>
-    ,#+tags[]: %^{Tags (space separated)}
-    ,#+draft: true
-
-    %?"
+          "%(tempel-insert 'blog-post)"
           :jump-to-captured t
           :empty-lines-after 1)
 
          ("bi" "Blog Idea / Seed" entry
           (file+headline "~/d-git/d-site/README.org" "Ideas")
-          "* %^{Idea title}
-    :PROPERTIES:
-    :DATE: %U
-    :SOURCE: %a
-    :END:
-    %?"
+          "%(tempel-insert 'blog-idea)"
           :empty-lines 1)
 
          ("bp" "Blog Task" checkitem
           (file+headline "~/d-git/d-site/README.org" "Tasks")
-          "[ ] %? %U")
+          "%(tempel-insert 'blog-task)")
+
+         ("fw" "FOSS Engineering")
+
+         ("fwb" "Bug / Investigation Log" entry
+          (file+olp+datetree "foss.org")
+          "%(tempel-insert 'bug-log)"
+          :empty-lines 1)
+
+         ("fwr" "Retrospective" entry
+          (file+olp+datetree "foss.org")
+          "%(tempel-insert 'retro)"
+          :empty-lines 1)
+
+         ("fwp" "PR / Code Review Note" entry
+          (file+olp+datetree "foss.org")
+          "%(tempel-insert 'pr-review)"
+          :empty-lines 1)
+
+         ("fww" "Weekly Review" entry
+          (file+olp+datetree "foss.org")
+          "%(tempel-insert 'weekly-review)"
+          :empty-lines 1
+          :jump-to-captured t)
+
+         ("n" "Notes")
+
+         ("nt" "TIL — Today I Learned" entry
+          (file+olp+datetree "d-brain.org")
+          "%(tempel-insert 'til)"
+          :empty-lines 1)
+
+         ("nr" "Reading Note (book / article)" entry
+          (file+olp+datetree "d-brain.org")
+          "%(tempel-insert 'read-note)"
+          :empty-lines 1
+          :jump-to-captured t)
+
+         ("na" "Atomic Note — one idea" entry
+          (file+olp+datetree "d-brain.org")
+          "%(tempel-insert 'atomic-note)"
+          :empty-lines 1)
+
+         ("m" "Media — Anime / Manga / Movie / KDrama" entry
+          (file+olp+datetree "d-brain.org")
+          "%(tempel-insert 'media)"
+          :empty-lines 1
+          :jump-to-captured t)
 
          ("c" "Contact" entry (file "contacts.org")
           "* %(tempel-insert 'contact)")

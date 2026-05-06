@@ -1187,129 +1187,36 @@ images."
           ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
   :custom
   (org-capture-templates
-   `(
-     ("j" "Quick thought → foss datetree" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-quick)"
-      :empty-lines 1)
-
+   `(("j" "Quick → foss"      plain (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
      ("f" "FOSS")
-
-     ("ft" "FOSS Task" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-task)"
-      :empty-lines 1)
-
-     ("fm" "FOSS Meeting" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-meeting)"
-      :empty-lines 1)
-
-     ("fs" "FOSS Standup" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-standup)"
-      :empty-lines 1)
-
-     ("fl" "FOSS Log / Note" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-log)"
-      :empty-lines 1)
-
-     ("fd" "FOSS Decision" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-decision)"
-      :empty-lines 1)
-
-     ("f1" "FOSS 1-on-1 Check-In Call" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'foss-1on1)"
-      :empty-lines 1
-      :jump-to-captured t)
-
-     ("d" "D Brain" entry
-      (file+olp+datetree "d-brain.org")
-      "%(tempel-insert 'brain-entry)"
-      :empty-lines 1)
-
-     ("i" "Inbox (rough)" entry
-      (file "inbox.org")
-      "%(tempel-insert 'inbox-entry)"
-      :empty-lines 1)
-
-     ("b" "Blog")
-
-     ("bb" "Blog Post" plain
-      (file (lambda ()
-              (setq d/capture-blog-title    (read-string "Post title: "))
-              (setq d/capture-blog-filename (read-string "Filename (no .org): "))
-              (expand-file-name
-               (concat d/capture-blog-filename ".org")
-               "~/d-git/d-site/content/posts/")))
-      "%(tempel-insert 'blog-post)"
-      :jump-to-captured t
-      :empty-lines-after 1)
-
-     ("bi" "Blog Idea / Seed" entry
-      (file+headline "~/d-git/d-site/README.org" "Ideas")
-      "%(tempel-insert 'blog-idea)"
-      :empty-lines 1)
-
-     ("bp" "Blog Task" checkitem
-      (file+headline "~/d-git/d-site/README.org" "Tasks")
-      "%(tempel-insert 'blog-task)")
-
+     ("ft" "FOSS Task"         plain (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
+     ("fm" "FOSS Meeting"      plain (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
+     ("fs" "FOSS Standup"      plain (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
+     ("fl" "FOSS Log"          plain (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
+     ("fd" "FOSS Decision"     plain (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
+     ("f1" "FOSS 1-on-1"       plain (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
+     ("d"  "D Brain"           plain (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+     ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
+     ("b"  "Blog")
+     ("bb" "Blog Post"         plain (file ,(lambda ()
+                                              (setq d/capture-blog-title    (read-string "Post title: "))
+                                              (setq d/capture-blog-filename (read-string "Filename (no .org): "))
+                                              (expand-file-name (concat d/capture-blog-filename ".org")
+                                                                "~/d-git/d-site/content/posts/")))
+      "blog-post%?" :jump-to-captured t :empty-lines-after 1)
+     ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
+     ("bp" "Blog Task"         plain (file+headline "~/d-git/d-site/README.org" "Tasks") "blog-task%?")
      ("fw" "FOSS Engineering")
-
-     ("fwb" "Bug / Investigation Log" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'bug-log)"
-      :empty-lines 1)
-
-     ("fwr" "Retrospective" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'retro)"
-      :empty-lines 1)
-
-     ("fwp" "PR / Code Review Note" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'pr-review)"
-      :empty-lines 1)
-
-     ("fww" "Weekly Review" entry
-      (file+olp+datetree "foss.org")
-      "%(tempel-insert 'weekly-review)"
-      :empty-lines 1
-      :jump-to-captured t)
-
-     ("n" "Notes")
-
-     ("nt" "TIL — Today I Learned" entry
-      (file+olp+datetree "d-brain.org")
-      "%(tempel-insert 'til)"
-      :empty-lines 1)
-
-     ("nr" "Reading Note (book / article)" entry
-      (file+olp+datetree "d-brain.org")
-      "%(tempel-insert 'read-note)"
-      :empty-lines 1
-      :jump-to-captured t)
-
-     ("na" "Atomic Note — one idea" entry
-      (file+olp+datetree "d-brain.org")
-      "%(tempel-insert 'atomic-note)"
-      :empty-lines 1)
-
-     ("m" "Media — Anime / Manga / Movie / KDrama" entry
-      (file+olp+datetree "d-brain.org")
-      "%(tempel-insert 'media)"
-      :empty-lines 1
-      :jump-to-captured t)
-
-     ("c" "Contact" entry (file "contacts.org")
-      "* %(tempel-insert 'contact)")
-
-     ("l" "Link" item
-      (file+headline "bookmarks.org" "gnus") "%a\n"))))
+     ("fwb" "Bug Log"          plain (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
+     ("fwp" "PR Review"        plain (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
+     ("fww" "Weekly Review"    plain (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
+     ("n"  "Notes")
+     ("nt" "TIL"               plain (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
+     ("nr" "Reading Note"      plain (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
+     ("na" "Atomic Note"       plain (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
+     ("m"  "Media"             plain (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
+     ("c"  "Contact"           plain (file "contacts.org")             "* contact%?")
+     ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
 
 (use-package org-src :ensure nil :after org
     :bind ((:map org-mode-map ("C-c ;" . d/org-babel-edit)))

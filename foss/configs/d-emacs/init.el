@@ -723,6 +723,52 @@ The DWIM behaviour of this command is as follows:
       (setq-local cursor-type t))
     ))
 
+(setopt
+ fast-read-process-output nil
+ ;; mail-user-agent 'gnus-user-agent ;; why open gnus?
+ ;; read-mail-command #'gnus
+ message-confirm-send t
+ message-forward-as-mime t
+ message-send-mail-function #'smtpmail-send-it)
+
+;; from prot's config
+(add-hook 'message-setup-hook #'message-sort-headers)
+(setq mail-user-agent 'message-user-agent
+      message-mail-user-agent t) ; use `mail-user-agent'
+(setq mail-header-separator "--text follows this line--")
+(setq message-elide-ellipsis "\n> [... %l lines elided]\n")
+(setq message-citation-line-function #'message-insert-formatted-citation-line)
+(setq message-citation-line-format (concat "> From: %f\n"
+                                           "> Date: %a, %e %b %Y %T %z\n"
+                                           ">")
+      message-ignored-cited-headers "") ; default is "." for all headers
+(setq message-kill-buffer-on-exit t)
+;; (add-to-list 'mm-body-charset-encoding-alist '(utf-8 . base64))
+(setq message-wide-reply-confirm-recipients nil)
+(add-hook 'dired-mode-hook #'turn-on-gnus-dired-mode)
+
+(use-package smtpmail :unless d/on-droid
+  ;; :after gnus
+  :custom
+  (starttls-use-gnutls t)
+  (send-function 'smtpmail-send-it)
+  (message-send-mail-function 'smtpmail-send-it)
+  (mail-from-style 'angles)
+  (smtpmail-debug-info t)
+  (mail-signature message-signature)
+  (smtpmail-debug-verb t))
+
+(setopt
+ user-mail-address "dilip@fossunited.org"
+ user-full-name "Dilip G"
+ smtpmail-default-smtp-server "smtp.gmail.com"
+ smtpmail-smtp-server "smtp.gmail.com"
+ smtpmail-smtp-service 587
+ message-server-alist '(("dilip@fossunited.org"
+                         . "smtp smtp.gmail.com 587"))
+ message-signature "Best,\nDilip G\nFOSS United"
+ compose-mail-user-agent-warnings nil)
+
 (use-package gnus
   :hook
   (gnus-group-mode . gnus-topic-mode)
@@ -740,8 +786,18 @@ The DWIM behaviour of this command is as follows:
   (gnus-completion-styles completion-styles)
   (gnus-auto-expirable-newsgroups
    "nnimap\\+.*:\\[Gmail\\]/\\(Trash\\|Spam\\)")
-  (gnus-expiry-wait 7)
+  (gnus-save-newsrc-file nil)
+  (gnus-read-newsrc-file nil)
+  (gnus-search-use-imap t)
+  (Gnus-expiry-wait 7)
   (nnimap-expunge t)
+  (mm-automatic-display
+   '("text/plain"
+     "text/enriched"
+     "text/richtext" "application/emacs-lisp" "application/x-emacs-lisp" "text/x-org" "text/markdown"
+     "text/html"))
+  (nnimap-fetch-partial-articles t)
+  (mm-inline-large-images nil)
 
   (gnus-select-method
    '(nnnil ""))
@@ -869,26 +925,48 @@ The DWIM behaviour of this command is as follows:
   (:map gnus-server-mode-map
         ("q" . quit-window)))
 
-(setopt
- fast-read-process-output nil
- gnus-search-use-imap t
- ;; mail-user-agent 'gnus-user-agent ;; why open gnus?
- ;; read-mail-command #'gnus
- gnus-save-newsrc-file nil
- gnus-read-newsrc-file nil
- message-confirm-send t
- message-forward-as-mime t
- message-send-mail-function #'smtpmail-send-it)
-
-(use-package smtpmail :unless d/on-droid
-  ;; :after gnus
+(use-package notmuch :unless d/on-droid
   :custom
-  (starttls-use-gnutls t)
-  (send-function 'smtpmail-send-it)
-  (message-send-mail-function 'smtpmail-send-it)
-  (mail-from-style 'angles)
-  (smtpmail-debug-info t)
-  (smtpmail-debug-verb t))
+  (notmuch-show-logo nil) (notmuch-column-control 1.0)
+  (notmuch-hello-auto-refresh t) (notmuch-hello-recent-searches-max 20)
+  (notmuch-hello-thousands-separator "")
+  (notmuch-hello-sections '(notmuch-hello-insert-saved-searches))
+  (notmuch-show-all-tags-list t) (notmuch-search-oldest-first nil)
+  (notmuch-search-result-format
+   '(("date" . "%12s  ")
+     ("count" . "%-7s  ")
+     ("authors" . "%-20s  ")
+     ("subject" . "%-80s  ")
+     ("tags" . "(%s)")))
+  (notmuch-tree-result-format
+   '(("date" . "%12s  ")
+     ("authors" . "%-20s  ")
+     ((("tree" . "%s")
+       ("subject" . "%s"))
+      . " %-80s  ")
+     ("tags" . "(%s)")))
+
+  (notmuch-show-empty-saved-searches t)
+  (notmuch-archive-tags nil) ; I do not archive email
+  (notmuch-message-replied-tags '("+replied"))
+  (notmuch-message-forwarded-tags '("+forwarded")) (notmuch-show-mark-read-tags '("-unread"))
+  (notmuch-draft-tags '("+draft")) (notmuch-draft-folder "drafts")
+  (notmuch-draft-save-plaintext 'ask)
+
+  (notmuch-mua-compose-in 'current-window) (notmuch-mua-hidden-headers nil)
+  (notmuch-address-command 'internal) (notmuch-address-use-company nil)
+  (notmuch-always-prompt-for-sender t)
+  (notmuch-mua-cite-function 'message-cite-original-without-signature)
+  (notmuch-mua-reply-insert-header-p-function 'notmuch-show-reply-insert-header-p-never)
+  (notmuch-mua-user-agent-function nil) (notmuch-maildir-use-notmuch-insert t)
+  (notmuch-crypto-process-mime t) (notmuch-crypto-get-keys-asynchronously t)
+  (notmuch-show-relative-dates t) (notmuch-show-all-multipart/alternative-parts nil)
+  (notmuch-show-indent-messages-width 0) (notmuch-show-indent-multipart nil)
+  (notmuch-show-part-button-default-action 'notmuch-show-view-part)
+  (notmuch-show-text/html-blocked-images ".") ; block everything
+  (notmuch-wash-wrap-lines-length 120) (notmuch-unthreaded-show-out nil)
+  (notmuch-message-headers '("To" "Cc" "Subject" "Date"))
+  (notmuch-message-headers-visible t))
 
 (use-package url :ensure nil
   :custom (url-privacy-level 'high) ;; reddit/SO does not like it 'paranoid
@@ -1183,19 +1261,19 @@ images."
 (defvar d/capture-blog-filename "")
 
 (use-package org-capture :ensure nil :after org
-  :bind  (("C-c c" . org-capture)
+  :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-s j" . org-capture)
           ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
   :custom
   (org-capture-templates
-   `(("j" "Quick → foss"      plain (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
+   `(("j" "Quick → foss"       entry (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
      ("f" "FOSS")
-     ("ft" "FOSS Task"         plain (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
-     ("fm" "FOSS Meeting"      plain (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
-     ("fs" "FOSS Standup"      plain (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
-     ("fl" "FOSS Log"          plain (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
-     ("fd" "FOSS Decision"     plain (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
-     ("f1" "FOSS 1-on-1"       plain (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-     ("d"  "D Brain"           plain (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+     ("ft" "FOSS Task"         entry (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
+     ("fm" "FOSS Meeting"      entry (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
+     ("fs" "FOSS Standup"      entry (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
+     ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
+     ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
+     ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
+     ("d"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
      ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
      ("b"  "Blog")
      ("bb" "Blog Post"         plain (file ,(lambda ()
@@ -1207,14 +1285,14 @@ images."
      ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
      ("bp" "Blog Task"         plain (file+headline "~/d-git/d-site/README.org" "Tasks") "blog-task%?")
      ("fw" "FOSS Engineering")
-     ("fwb" "Bug Log"          plain (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
-     ("fwp" "PR Review"        plain (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
-     ("fww" "Weekly Review"    plain (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
+     ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
+     ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
+     ("fww" "Weekly Review"    entry (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
      ("n"  "Notes")
-     ("nt" "TIL"               plain (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
-     ("nr" "Reading Note"      plain (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
-     ("na" "Atomic Note"       plain (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
-     ("m"  "Media"             plain (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
+     ("nt" "TIL"               entry (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
+     ("nr" "Reading Note"      entry (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
+     ("na" "Atomic Note"       entry (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
+     ("m"  "Media"             entry (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
      ("c"  "Contact"           plain (file "contacts.org")             "* contact%?")
      ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
 
@@ -1513,7 +1591,9 @@ absolute path. Finally load eglot."
                 :xkb-layouts "us" :xkb-options "ctrl:nocaps")
      (trackpoint :accel-speed 0.5)))
   (ewm-idle 200)
-  (focus-follows-mouse t) (mouse-autoselect-window t)
+  (ewm-focus-follows-mouse t) (mouse-autoselect-window t)
+  (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
+  (ewm-unfocused-alpha 0.8)
   :bind (:map ewm-mode-map
               ("s-<tab>" . tab-next) ("s-S-<tab>" . tab-previous)
               ("s-n" . tab-next) ("s-p" . tab-previous)
@@ -1525,6 +1605,7 @@ absolute path. Finally load eglot."
               ("s-d" . ewm-launch))
   :config
   (ewm-text-input--auto-disable) (ewm-text-input-mode -1)
+  ()
   (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
   (add-to-list 'display-buffer-alist
                '((lambda (buf _)

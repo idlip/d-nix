@@ -200,6 +200,7 @@
     services.logind.settings.Login = {
       HandleLidSwitch = "suspend";
       HandlePowerKey = "suspend";
+      HandleLidSwitchExternalPower = "ignore";
     };
   }
   { # for fingerprint
@@ -408,17 +409,17 @@
       in {
         serif = {
           package = plexpkg;
-          name = "Iosevka Etoile";
+          name = "Aporetic Serif";
         };
   
         sansSerif = {
           package = ipkg;
-          name = "Iosevka Aile";
+          name = "Aporetic Sans";
         };
   
         monospace = {
           package = mpkg;
-          name = "Iosevka";
+          name = "Aporetic Sans Mono";
         };
   
         emoji = {

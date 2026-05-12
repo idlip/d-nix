@@ -175,13 +175,6 @@
 	  };
 	}
 	{
-	  programs.zellij = {
-	    enable = true;
-	    settings = {
-	    };
-	  };
-	}
-	{
 	  programs.emacs = {
 	    enable = true;
 	    package = pkgs.emacs-git-pgtk;
@@ -194,7 +187,7 @@
 	      # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
 	      embark-consult consult-eglot nix-ts-mode nix-mode
 	      magit nov devdocs-browser reformatter
-	      tempel eglot-tempel
+	      tempel eglot-tempel notmuch ol-notmuch
 	      jinx envrc ultra-scroll
 	      # aria2 transmission
 	      # ess 
@@ -612,7 +605,7 @@
 	{
 	  home.packages = with pkgs; [
 	    zip unzip # archives
-	    ffmpeg-full sdcv nq
+	    ffmpeg-full sdcv nq isync notmuch lieer
 	    # utils
 	    dust fd wget ripgrep-all file
 	  ];

@@ -1676,7 +1676,7 @@ Pipewire setup, just these lines enough to make sane default for it
 
   async function show_universal_open(open_in_new_tab = false, cookie_store_id?: string, on_select?: (url: string) => Promise<void>) {
       const [history, all_tabs] = await Promise.all([
-          browser.history.search({ text: '', startTime: 0, maxResults: 500 }),
+          browser.history.search({ text: '', startTime: 0, maxResults: 1000 }),
           browser.tabs.query({}),
       ]);
 
@@ -2338,6 +2338,7 @@ Pipewire setup, just these lines enough to make sane default for it
       glide.keymaps.list().forEach((km) => glide.keymaps.del(km.mode, km.lhs));
 
       glide.g.mapleader = "<A-Space>";
+      const NIK = ["normal", "insert"] as const;
 
       // Core config
       glide.keymaps.set("normal", "<leader>c", "config_reload");
@@ -2350,20 +2351,17 @@ Pipewire setup, just these lines enough to make sane default for it
 
       // Quit & blur
       glide.keymaps.set("normal", "<C-x><C-c>", "quit");
-      glide.keymaps.set(["normal", "insert", "command"], "<C-g>", "mode_change ignore");
-      glide.keymaps.set(["normal", "insert", "command"], "<C-q>", "mode_change normal");
+      glide.keymaps.set(["normal", "insert", "command"], "<C-g>", "mode_change normal");
+      glide.keymaps.set(["normal", "insert", "command"], "<C-q>", "mode_change insert");
       glide.keymaps.set(["normal", "insert"], "<C-,>", "blur");
       glide.keymaps.set("ignore", "<C-g>", "mode_change normal");
       glide.keymaps.set(ALL_MODES, "<C-x><C-q>", "blur");
 
       // History (browser back/forward)
-      glide.keymaps.set("normal", "l", "back");
-      glide.keymaps.set("normal", "r", "forward");
-      glide.keymaps.set("normal", "<A-b>", "back");
-      glide.keymaps.set("normal", "<A-f>", "forward");
+      glide.keymaps.set(NIK, "<C-A-b>", "back");
+      glide.keymaps.set(NIK, "<C-A-f>", "forward");
 
       // Hints
-      glide.keymaps.set("normal", "f", "hint");
       glide.keymaps.set("normal", "<C-.>", "hint");
       glide.keymaps.set("normal", "<A-.>", "hint --action=newtab-click");
       glide.keymaps.set("normal", "<A-;>", "hint --location=browser-ui");
@@ -2373,8 +2371,9 @@ Pipewire setup, just these lines enough to make sane default for it
       glide.keymaps.set("normal", "<C-x>i", "focusinput last");
 
       // Command mode
-      glide.keymaps.set(["normal", "insert"], "<A-x>", "commandline_toggle");
-      glide.keymaps.set("normal", ":", "commandline_toggle");
+      glide.keymaps.set(NIK, "<A-x>", "commandline_toggle");
+      glide.keymaps.set(NIK, "<leader>x", "commandline_toggle");
+      glide.keymaps.set(NIK, "<C-A-x>", "commandline_toggle");
       glide.keymaps.set("command", "<C-g>", "commandline_toggle");
       glide.keymaps.set("command", "<Tab>", "commandline_focus_next");
       glide.keymaps.set("command", "<S-Tab>", "commandline_focus_back");
@@ -2386,6 +2385,7 @@ Pipewire setup, just these lines enough to make sane default for it
       // Tab management
       glide.keymaps.set("normal", "<leader><leader>", "commandline_show tab ");
       glide.keymaps.set("normal", "<C-x>b", "commandline_show tab ");
+      glide.keymaps.set(NIK, "<leader>b", "commandline_show tab ");
       glide.keymaps.set(["normal", "insert"], "<C-j>", "tab_next");
       glide.keymaps.set(["normal", "insert"], "<C-k>", "tab_prev");
       glide.keymaps.set(["normal", "insert"], "<A-n>", "tab_next");
@@ -2397,8 +2397,19 @@ Pipewire setup, just these lines enough to make sane default for it
       // Scrolling
       glide.keymaps.set("normal", "<A-[>", "scroll_top");
       glide.keymaps.set("normal", "<A-]>", "scroll_bottom");
-      glide.keymaps.set("normal", "<A-v>", "scroll_half_page_up");
-      glide.keymaps.set("normal", "<C-v>", "scroll_half_page_down");
+
+      glide.keymaps.set("normal", "<C-v>", async () => {
+          await glide.content.execute(function scroll_down() {
+              window.scrollBy({ top: window.innerHeight / 2, behavior: 'smooth' })
+          }, { tab_id: await glide.tabs.active() })
+      });
+
+      glide.keymaps.set("normal", "<A-v>", async () => {
+          await glide.content.execute(function scroll_up() {
+              window.scrollBy({ top: -window.innerHeight / 2, behavior: 'smooth' })
+          }, { tab_id: await glide.tabs.active() })
+      });
+
       glide.keymaps.set("normal", "^", "go_up");
       glide.keymaps.set("normal", "]", "go_next");
       glide.keymaps.set("normal", "[", "go_previous");
@@ -2409,9 +2420,7 @@ Pipewire setup, just these lines enough to make sane default for it
       );
 
       // Firefox native keybindings
-      glide.keymaps.set(["normal", "insert"], "<C-x><C-f>", () =>
-          glide.keys.send("<C-l>", { skip_mappings: true }),
-      );
+      glide.keymaps.set(["normal", "insert"], "<C-x><C-f>", "universal_open_new_tab");
       glide.keymaps.set(["normal", "insert", "ignore"], "<C-s>", () =>
           glide.keys.send("<C-f>", { skip_mappings: true }),
       );
@@ -2481,7 +2490,7 @@ Pipewire setup, just these lines enough to make sane default for it
 
       // Universal open
       glide.keymaps.set(["normal", "insert"], "<A-o>", "container_open");
-      glide.keymaps.set(["normal", "insert"], "<A-O>", "universal_open_new_tab");
+      glide.keymaps.set(["normal", "insert"], "<A-i>", "universal_open_new_tab");
 
       // Recently closed & copy tabs
       glide.keymaps.set(["normal", "insert"], "<A-r>", "recently_closed_picker");
@@ -4015,7 +4024,7 @@ Pipewire setup, just these lines enough to make sane default for it
       "capsuleOpacity": 1,
       "contentPadding": 2,
       "density": "default",
-      "displayMode": "always_visible",
+      "displayMode": "auto_hide",
       "enableExclusionZoneInset": true,
       "fontScale": 1,
       "frameRadius": 12,
@@ -4713,9 +4722,9 @@ Pipewire setup, just these lines enough to make sane default for it
     },
     "ui": {
       "boxBorderEnabled": false,
-      "fontDefault": "Iosevka Aile",
+      "fontDefault": "Code D Haki",
       "fontDefaultScale": 1,
-      "fontFixed": "Iosevka",
+      "fontFixed": "Code D OnePiece",
       "fontFixedScale": 1,
       "panelBackgroundOpacity": 0.92,
       "panelsAttachedToBar": true,
@@ -5008,9 +5017,9 @@ Pipewire setup, just these lines enough to make sane default for it
         ssh = {
           enable = true;
           enableDefaultConfig = false;
-          extraOptionOverrides = {
-            SetEnv = "TERM=xterm-256color";
-          };
+          # extraOptionOverrides = {
+          #   SetEnv = "TERM=xterm-256color";
+          # };
           matchBlocks."*" = {
             forwardAgent = false;
             addKeysToAgent = "no";

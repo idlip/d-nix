@@ -951,17 +951,17 @@ Pipewire setup, just these lines enough to make sane default for it
         in {
           serif = {
             package = plexpkg;
-            name = "Iosevka Etoile";
+            name = "Code D Haki";
           };
 
           sansSerif = {
             package = ipkg;
-            name = "Iosevka Aile";
+            name = "Code D Haki";
           };
 
           monospace = {
             package = mpkg;
-            name = "Iosevka";
+            name = "Code D OnePiece";
           };
 
           emoji = {
@@ -1143,21 +1143,21 @@ Pipewire setup, just these lines enough to make sane default for it
           };
         };
 
-        portal = {
-          enable = true;
-          extraPortals = [
-    	        pkgs.xdg-desktop-portal-gnome
-    	        pkgs.xdg-desktop-portal-gtk
-    	    ];
-          config = {
-            ewm = {
-              default = "gnome;gtk";
-              "org.freedesktop.impl.portal.Access" = "gtk";
-              "org.freedesktop.impl.portal.Notification" = "gtk";
-              "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
-            };
-          };
-        };
+        # portal = {
+        #   enable = true;
+        #   extraPortals = [
+    	  #       pkgs.xdg-desktop-portal-gnome
+    	  #       pkgs.xdg-desktop-portal-gtk
+    	  #   ];
+        #   # config = {
+        #   #   ewm = {
+        #   #     default = "gnome;gtk";
+        #   #     "org.freedesktop.impl.portal.Access" = "gtk";
+        #   #     "org.freedesktop.impl.portal.Notification" = "gtk";
+        #   #     "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+        #   #   };
+        #   # };
+        # };
       };
       xdg.dataFile."applications/d-stuff.desktop".text = ''
         <<conf-dstuff>>
@@ -2152,7 +2152,7 @@ Pipewire setup, just these lines enough to make sane default for it
 
       #glide-hints-container * {
         text-transform: uppercase;
-        font-family: "Maple Mono NF";
+        font-family: "Aporetic Sans Mono";
       }
 
       [anonid="glide-commandline-completions"] .gcl-option:not(.focused):hover {
@@ -2192,9 +2192,9 @@ Pipewire setup, just these lines enough to make sane default for it
       const prefs: Record<string, any> = {
           "sidebar.animation.expand-on-hover.duration-ms": 10,
           "toolkit.legacyUserProfileCustomizations.stylesheets": true,
-          "font.name.monospace.x-western": "Aporetic Sans Mono",
-          "font.name.sans-serif.x-western": "Aporetic Sans",
-          "font.name.serif.x-western": "Aporetic Serif",
+          "font.name.monospace.x-western": "Code D OnePiece",
+          "font.name.sans-serif.x-western": "Code D Haki",
+          "font.name.serif.x-western": "Code D Haki",
           "identity.fxaccounts.enabled": true,
           "svg.context-properties.content.enabled": true,
           "layout.css.has-selector.enabled": true,

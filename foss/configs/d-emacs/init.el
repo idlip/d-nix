@@ -78,7 +78,7 @@ The DWIM behaviour of this command is as follows:
  standard-indent 4)
 (global-so-long-mode 1)
 (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-(modify-all-frames-parameters '((alpha-background . 99) (window-right-divider-width . 10)))
+(modify-all-frames-parameters '((alpha-background . 95) (window-right-divider-width . 10)))
 (window-divider-mode 1)
 
 (dolist (cmd '(narrow-to-region
@@ -129,7 +129,14 @@ The DWIM behaviour of this command is as follows:
 (setopt display-line-numbers-type 'relative)
 (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 
-(auto-save-visited-mode 1)
+(setopt
+ whitespace-style
+ '(face tabs
+   spaces trailing
+   space-before-tab newline indentation
+   empty space-after-tab space-mark tab-mark))
+
+(auto-save-visited-mode -1)
 
 (setopt
  save-silently t
@@ -653,8 +660,50 @@ The DWIM behaviour of this command is as follows:
 (use-package js :ensure nil :mode ("\\.jsx\\'" . js-jsx-mode)
   ("\\.vue\\'" . js-ts-mode))
 
-(use-package verb :after org
+(use-package verb :after org :unless d/on-droid
   :config (define-key org-mode-map (kbd "C-c C-r") verb-command-map))
+
+(defun color-convert (color format)
+  "Convert COLOR to FORMAT using color library.
+   No prefix: copy.
+   C-u: insert.
+   Numeric: insert all."
+  (interactive
+   (list (read-color "Color: " t nil t)
+         (if (numberp current-prefix-arg) 'all
+           (intern (completing-read "To: "
+                                    '("hex" "rgb" "hsl" "oklch" "oklab" "lch" "lab")
+                                    nil t)))))
+  (require 'color)
+  (let* ((rgb  (color-name-to-rgb color))
+         (ok   (apply #'color-srgb-to-oklab rgb))
+         (lab  (apply #'color-srgb-to-lab rgb))
+         (->ch (lambda (a b)
+                 (list (sqrt (+ (* a a) (* b b)))
+                       (mod (* (/ (atan b a) float-pi) 180) 360))))
+         (cvt  (lambda (f)
+                 (pcase f
+                   ('hex   (apply #'color-rgb-to-hex (append rgb '(2))))
+                   ('rgb   (apply #'format "rgb(%d %d %d)"
+                                  (mapcar (lambda (x) (round (* 255 x))) rgb)))
+                   ('hsl   (seq-let (h s l) (apply #'color-rgb-to-hsl rgb)
+                             (format "hsl(%.1f %.1f%% %.1f%%)"
+                                     (* 360 h) (* 100 s) (* 100 l))))
+                   ('oklch (seq-let (L a b) ok
+                             (apply #'format "oklch(%.3f %.4f %.2f)"
+                                    (cons L (funcall ->ch a b)))))
+                   ('oklab (apply #'format "oklab(%.3f %.4f %.4f)" ok))
+                   ('lch   (seq-let (L a b) lab
+                             (apply #'format "lch(%.2f %.4f %.2f)"
+                                    (cons L (funcall ->ch a b)))))
+                   ('lab   (apply #'format "lab(%.2f %.4f %.4f)" lab)))))
+         (fmts '(hex rgb hsl oklch oklab lch lab))
+         (out  (if (eq format 'all)
+                   (mapconcat (lambda (f) (format "%s: %s" f (funcall cvt f))) fmts "\n")
+                 (funcall cvt format))))
+    (cond ((numberp current-prefix-arg) (insert out "\n"))
+          ((consp   current-prefix-arg) (insert out))
+          (t (kill-new out) (message "%s → %s [copied]" color out)))))
 
 ;; access phone storage as default
 ;; Better is to symlink file to ~/ itself
@@ -930,7 +979,7 @@ The DWIM behaviour of this command is as follows:
   (notmuch-show-logo nil) (notmuch-column-control 1.0)
   (notmuch-hello-auto-refresh t) (notmuch-hello-recent-searches-max 20)
   (notmuch-hello-thousands-separator "")
-  (notmuch-hello-sections '(notmuch-hello-insert-saved-searches))
+  (notmuch-hello-sections '(notmuch-hello-insert-header notmuch-hello-insert-saved-searches notmuch-hello-insert-search notmuch-hello-insert-alltags))
   (notmuch-show-all-tags-list t) (notmuch-search-oldest-first nil)
   (notmuch-search-result-format
    '(("date" . "%12s  ")
@@ -952,6 +1001,7 @@ The DWIM behaviour of this command is as follows:
   (notmuch-message-forwarded-tags '("+forwarded")) (notmuch-show-mark-read-tags '("-unread"))
   (notmuch-draft-tags '("+draft")) (notmuch-draft-folder "drafts")
   (notmuch-draft-save-plaintext 'ask)
+  (notmuch-fcc-dirs nil) ;; no saving outgoing mails
 
   (notmuch-mua-compose-in 'current-window) (notmuch-mua-hidden-headers nil)
   (notmuch-address-command 'internal) (notmuch-address-use-company nil)
@@ -967,6 +1017,10 @@ The DWIM behaviour of this command is as follows:
   (notmuch-wash-wrap-lines-length 120) (notmuch-unthreaded-show-out nil)
   (notmuch-message-headers '("To" "Cc" "Subject" "Date"))
   (notmuch-message-headers-visible t))
+
+(use-package elfeed :unless d/on-droid
+  :custom
+  (elfeed-feeds '(("https://planet.emacslife.com/atom.xml" emacs))))
 
 (use-package url :ensure nil
   :custom (url-privacy-level 'high) ;; reddit/SO does not like it 'paranoid
@@ -1041,13 +1095,13 @@ images."
 
 (set-face-attribute
  'default nil
- :family (if d/on-droid "Maple Mono NF" "Aporetic Sans Mono")
- :height (if d/on-droid 170 140))
+ :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
+ :height (if d/on-droid 170 130))
 (set-face-attribute
  'variable-pitch nil
- :family (if d/on-droid "Inter" "Aporetic Sans")
+ :family (if d/on-droid "Inter" "Code D Haki")
  :height 1.1)
-(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Aporetic Sans Mono"))
+(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
 
 (global-font-lock-mode 1)
 
@@ -1178,7 +1232,7 @@ images."
 
   (org-clock-in-switch-to-state "STARTED")
   
-  (org-refile-targets '( (org-default-notes-file :maxlevel . 5) (nil :maxlevel . 6) ))
+  (org-refile-targets '( (org-agenda-files :maxlevel . 5) (nil :maxlevel . 6) ))
 
   (org-directory "~/d-sync/notes/")
   (org-default-notes-file (concat org-directory "d-brain.org")) ;; my second brain in OBTF
@@ -1264,6 +1318,7 @@ images."
   :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-s j" . org-capture)
           ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
   :custom
+  ;; I use tempel template names here, so M-+ inserts in buffer for whole template
   (org-capture-templates
    `(("j" "Quick → foss"       entry (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
      ("f" "FOSS")
@@ -1445,6 +1500,7 @@ absolute path. Finally load eglot."
                ("C-c s i" . org-super-links-quick-insert-inline-link)
                ("C-c s C-d" . org-super-links-delete-link)))
   :config
+  (advice-add 'org-capture :before #'org-super-links-store-link)
   (setopt org-super-links-related-into-drawer "REFERENCE"
           org-super-links-link-prefix 'org-super-links-link-prefix-timestamp
           org-super-links-backlink-into-drawer "CITATION"))
@@ -1598,14 +1654,13 @@ absolute path. Finally load eglot."
               ("s-<tab>" . tab-next) ("s-S-<tab>" . tab-previous)
               ("s-n" . tab-next) ("s-p" . tab-previous)
               ("s-j" . next-buffer) ("s-k" . previous-buffer)
-              ("s-l" . ewm-next-surface-buffer) ("s-h" . ewm-prev-surface-buffer)
+              ("s-l" . ewm-frame-right) ("s-h" . ewm-frame-left)
               ("C-x C-c" . nil) ("s-E" . nil)
               ("s-w" . d/insert-bookmark-link) ("s-W" . d/firefox-history-insert) ("s-`" . d/insert-icon)
               ("s-i" . ewm-link-handler-unified) ("s-o" . ewm-handle-link)
               ("s-d" . ewm-launch))
   :config
-  (ewm-text-input--auto-disable) (ewm-text-input-mode -1)
-  ()
+  (ewm-text-input--auto-disable)
   (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
   (add-to-list 'display-buffer-alist
                '((lambda (buf _)
@@ -1727,7 +1782,8 @@ absolute path. Finally load eglot."
 
 (defvar ewm-link-handlers
   `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
-    ("Open via GlideFox"                 . "glide --private-window")
+    ("GlideFox Private window"           . "glide-browser --private-window")
+    ("GlideFox Normal Window"            . "glide-browser")
     ("Open via Brave"                    . "brave")
     ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
     ("Open via Chromium"                 . "chromium")
@@ -1838,7 +1894,7 @@ no capturing group).  PROMPT defaults to \"Select: \"."
                     (sit-for 0.5)
                     (insert-file-contents "~/.local/bin/pass.txt")
                     (buffer-string))
-                (when (string-match (rx "https://" (one-or-more (not (any space "]")))) selected)
+                (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                   (match-string 0 selected)))))
     (when url (if return url (insert url)))))
 

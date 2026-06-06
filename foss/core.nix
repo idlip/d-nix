@@ -210,13 +210,23 @@
     services.hardware.bolt.enable = true;
   }
   {
-    services = {
-  	power-profiles-daemon.enable = true;
-  	upower.enable = true;
-  	};
+    services.auto-cpufreq = {
+      enable = true;
+      settings = {
+        charger = {
+          governor = "performance";
+          turbo = "auto";
+        };
+        battery = {
+          governor = "powersave";
+          turbo = "auto";
+        };
+      };
+    };
   }
   {
     services.thermald.enable = true;
+    services.upower.enable = true;
   }
   {
     services = { # To mount drives with `udiskctl` command
@@ -373,6 +383,7 @@
       enable = true;
       extraEmacsArgs = "";
       emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
+      withSkia = false;
     };
   }
   {
@@ -409,17 +420,17 @@
       in {
         serif = {
           package = plexpkg;
-          name = "Aporetic Serif";
+          name = "Code D Haki";
         };
   
         sansSerif = {
           package = ipkg;
-          name = "Aporetic Sans";
+          name = "Code D Haki";
         };
   
         monospace = {
           package = mpkg;
-          name = "Aporetic Sans Mono";
+          name = "Code D OnePiece";
         };
   
         emoji = {

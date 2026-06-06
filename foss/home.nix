@@ -66,21 +66,21 @@
 	      };
 	    };
 	
-	    portal = {
-	      enable = true;
-	      extraPortals = [
-		        pkgs.xdg-desktop-portal-gnome
-		        pkgs.xdg-desktop-portal-gtk
-		    ];
-	      config = {
-	        ewm = {
-	          default = "gnome;gtk";
-	          "org.freedesktop.impl.portal.Access" = "gtk";
-	          "org.freedesktop.impl.portal.Notification" = "gtk";
-	          "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
-	        };
-	      };
-	    };
+	    # portal = {
+	    #   enable = true;
+	    #   extraPortals = [
+		  #       pkgs.xdg-desktop-portal-gnome
+		  #       pkgs.xdg-desktop-portal-gtk
+		  #   ];
+	    #   # config = {
+	    #   #   ewm = {
+	    #   #     default = "gnome;gtk";
+	    #   #     "org.freedesktop.impl.portal.Access" = "gtk";
+	    #   #     "org.freedesktop.impl.portal.Notification" = "gtk";
+	    #   #     "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
+	    #   #   };
+	    #   # };
+	    # };
 	  };
 	  xdg.dataFile."applications/d-stuff.desktop".text = ''
 	    [Desktop Entry]
@@ -175,9 +175,23 @@
 	  };
 	}
 	{
-	  programs.emacs = {
+	  programs.emacs = let
+	    skiaEmacs = pkgs.emacs-git-pgtk.overrideAttrs (o: {
+	      src = pkgs.fetchgit {
+	        url = "https://codeberg.org/ezemtsov/emacs.git";
+	        rev = "ce465c8bce7e65e91b9711947e29790c95075315";
+	        hash = "sha256-SsHcLX9ffD6rO7D6ajirknn1DNQFj090Mdztm5MZdXw=";
+	      };
+	      configureFlags = o.configureFlags ++ [ "--with-skia" ];
+	      buildInputs = o.buildInputs ++ (with pkgs; [ skia libepoxy ]);
+	      nativeBuildInputs = o.nativeBuildInputs ++ (with pkgs; [ autoconf automake ]);
+	      preConfigure = (o.preConfigure or "") + ''
+	      ./autogen.sh
+	    '';
+	    });
+	  in {
 	    enable = true;
-	    package = pkgs.emacs-git-pgtk;
+	    package = skiaEmacs;
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
@@ -199,7 +213,7 @@
 		    verb forge melpaPackages.mastodon melpaPackages.telega
 	      (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
 	        withScreencastSupport = true;
-	        emacsPackage = pkgs.emacs-git-pgtk;
+	        emacsPackage = skiaEmacs;
 	      })
 	      # # dslide
 	
@@ -523,9 +537,9 @@
 	    ssh = {
 	      enable = true;
 	      enableDefaultConfig = false;
-	      extraOptionOverrides = {
-	        SetEnv = "TERM=xterm-256color";
-	      };
+	      # extraOptionOverrides = {
+	      #   SetEnv = "TERM=xterm-256color";
+	      # };
 	      matchBlocks."*" = {
 	        forwardAgent = false;
 	        addKeysToAgent = "no";

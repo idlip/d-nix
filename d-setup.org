@@ -5103,7 +5103,7 @@ Pipewire setup, just these lines enough to make sane default for it
 {
   home.packages = with pkgs; [
     zip unzip # archives
-    ffmpeg-full sdcv nq
+    ffmpeg-full sdcv nq isync notmuch lieer
     # utils
     dust fd wget ripgrep-all file
   ];
@@ -5615,7 +5615,7 @@ Pipewire setup, just these lines enough to make sane default for it
      standard-indent 4)
     (global-so-long-mode 1)
     (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-    (modify-all-frames-parameters '((alpha-background . 99) (window-right-divider-width . 10)))
+    (modify-all-frames-parameters '((alpha-background . 95) (window-right-divider-width . 10)))
     (window-divider-mode 1)
 
     (dolist (cmd '(narrow-to-region
@@ -5676,11 +5676,31 @@ Pipewire setup, just these lines enough to make sane default for it
     (add-hook 'prog-mode-hook #'display-line-numbers-mode)
   #+end_src
 
+- Show whitespace in dots
+  #+begin_src emacs-lisp
+    (setopt
+     whitespace-style
+     '(face tabs
+       spaces trailing
+       space-before-tab newline indentation
+       empty space-after-tab space-mark tab-mark))
+  #+end_src
+
+- In case to delete kill-ring with length > XY chars
+  #+begin_src elisp :tangle no
+    (setq kill-ring
+          (seq-remove (lambda (s)
+                        (> (length s) 100))
+                      kill-ring))
+
+    (setq kill-ring-yank-pointer kill-ring)
+  #+end_src
+
 *** File
 **** Tidy files
 
   #+begin_src emacs-lisp
-    (auto-save-visited-mode 1)
+    (auto-save-visited-mode -1)
 
     (setopt
      save-silently t
@@ -6219,14 +6239,15 @@ Pipewire setup, just these lines enough to make sane default for it
   
 #+begin_src emacs-lisp
   (foss-quick
-   "* " (format-time-string "%H:%M") " " p > ":z@seed:" n
+   ;; "* "
+   (format-time-string "%H:%M") " " p > " :z@seed:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":END:" n
    q)
 
   (foss-task
-   "* TODO " (p "Task title" task) " :foss@task:" n
+   "TODO " (p "Task title" task) " :foss@task:" n
    "SCHEDULED: " (format-time-string "[%Y-%m-%d %a]") n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
@@ -6235,7 +6256,7 @@ Pipewire setup, just these lines enough to make sane default for it
    q)
 
   (foss-meeting
-   "* " (p "Meeting title" title) " :foss@meeting:" n
+   (p "Meeting title" title) " :foss@meeting:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
@@ -6249,7 +6270,7 @@ Pipewire setup, just these lines enough to make sane default for it
    "- [ ] " q)
 
   (foss-standup
-   "* " (format-time-string "%H:%M") " Standup :foss@checkin:" n
+   (format-time-string "%H:%M") " Standup :foss@checkin:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":END:" n n
@@ -6258,7 +6279,7 @@ Pipewire setup, just these lines enough to make sane default for it
    "- Blocker :: " q)
 
   (foss-log
-   "* " (format-time-string "%H:%M") " " p " :foss@log:" n
+   (format-time-string "%H:%M") " " p " :foss@log:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":END:" n
@@ -6266,7 +6287,7 @@ Pipewire setup, just these lines enough to make sane default for it
    q)
 
   (foss-decision
-   "* " (p "Decision" decision) " :foss@decision:" n
+   (p "Decision" decision) " :foss@decision:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
@@ -6276,7 +6297,7 @@ Pipewire setup, just these lines enough to make sane default for it
    "- Tradeoff accepted :: " q)
 
   (foss-1on1
-   "* " (format-time-string "%H:%M") " 1-on-1 Call Rahul  :foss@checkin:foss@meeting:" n
+   (format-time-string "%H:%M") " 1-on-1 Call Rahul  :foss@checkin:foss@meeting:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
@@ -6293,7 +6314,7 @@ Pipewire setup, just these lines enough to make sane default for it
    "- " p n q)
 
   (brain-entry
-   "* " (format-time-string "%H:%M") " " p "  :" (p "tag") ":" n
+   (format-time-string "%H:%M") " " p "  :" (p "tag") ":" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":END:" n
@@ -6301,7 +6322,7 @@ Pipewire setup, just these lines enough to make sane default for it
    q)
 
   (inbox-entry
-   "* " p "  :z@seed:" n
+    p "  :z@seed:" n
    (format-time-string "[%Y-%m-%d %a %H:%M]") n
    r n
    q)
@@ -6315,7 +6336,7 @@ Pipewire setup, just these lines enough to make sane default for it
    q)
 
   (blog-idea
-   "* " (p "Idea title") n
+   (p "Idea title") n
    ":PROPERTIES:" n
    ":DATE: " (format-time-string "[%Y-%m-%d %a %H:%M]") n
    ":SOURCE: " p n
@@ -6580,6 +6601,13 @@ Pipewire setup, just these lines enough to make sane default for it
   (block "{% block " (p "name") " %}" n> r> n> "{% endblock %}")
   (__ "{{ _(\"" (p "text") "\") }}")
   (url "{{ frappe.utils.get_url(\"" (p "path") "\") }}")
+
+  (fig "<figure class=\"text-center my-2\">" n
+       "  <img src=\"" (p "url" url) "\"" n
+       "       class=\"img-fluid\" style=\"max-width: " (p "500px" width) ";\"" n
+       "       alt=\"" (p "alt text" alt) "\">" n
+       "  <figcaption class=\"figure-caption mt-2\">" (p "caption") "</figcaption>" n
+       "</figure>")
 #+end_src
 
 *** Enhancements
@@ -7132,7 +7160,7 @@ to get bash alias to eshell way
 
 - rest API - verb
   #+begin_src emacs-lisp
-    (use-package verb :after org
+    (use-package verb :after org :unless d/on-droid
       :config (define-key org-mode-map (kbd "C-c C-r") verb-command-map))
   #+end_src
 
@@ -7143,6 +7171,51 @@ to get bash alias to eshell way
     :bind (:map ess-julia-mode-map ("C-c C-d" . devdocs-browser-open))
     :custom (inferior-julia-args "--color=yes" "You get color in julia inferior process"))
   #+end_src
+
+**** Web
+#+begin_src emacs-lisp
+  (defun color-convert (color format)
+    "Convert COLOR to FORMAT using color library.
+     No prefix: copy.
+     C-u: insert.
+     Numeric: insert all."
+    (interactive
+     (list (read-color "Color: " t nil t)
+           (if (numberp current-prefix-arg) 'all
+             (intern (completing-read "To: "
+                                      '("hex" "rgb" "hsl" "oklch" "oklab" "lch" "lab")
+                                      nil t)))))
+    (require 'color)
+    (let* ((rgb  (color-name-to-rgb color))
+           (ok   (apply #'color-srgb-to-oklab rgb))
+           (lab  (apply #'color-srgb-to-lab rgb))
+           (->ch (lambda (a b)
+                   (list (sqrt (+ (* a a) (* b b)))
+                         (mod (* (/ (atan b a) float-pi) 180) 360))))
+           (cvt  (lambda (f)
+                   (pcase f
+                     ('hex   (apply #'color-rgb-to-hex (append rgb '(2))))
+                     ('rgb   (apply #'format "rgb(%d %d %d)"
+                                    (mapcar (lambda (x) (round (* 255 x))) rgb)))
+                     ('hsl   (seq-let (h s l) (apply #'color-rgb-to-hsl rgb)
+                               (format "hsl(%.1f %.1f%% %.1f%%)"
+                                       (* 360 h) (* 100 s) (* 100 l))))
+                     ('oklch (seq-let (L a b) ok
+                               (apply #'format "oklch(%.3f %.4f %.2f)"
+                                      (cons L (funcall ->ch a b)))))
+                     ('oklab (apply #'format "oklab(%.3f %.4f %.4f)" ok))
+                     ('lch   (seq-let (L a b) lab
+                               (apply #'format "lch(%.2f %.4f %.2f)"
+                                      (cons L (funcall ->ch a b)))))
+                     ('lab   (apply #'format "lab(%.2f %.4f %.4f)" lab)))))
+           (fmts '(hex rgb hsl oklch oklab lch lab))
+           (out  (if (eq format 'all)
+                     (mapconcat (lambda (f) (format "%s: %s" f (funcall cvt f))) fmts "\n")
+                   (funcall cvt format))))
+      (cond ((numberp current-prefix-arg) (insert out "\n"))
+            ((consp   current-prefix-arg) (insert out))
+            (t (kill-new out) (message "%s → %s [copied]" color out)))))
+#+end_src
 
 *** droidMacs
 - Legit Emacs works very well on Android.
@@ -7674,13 +7747,13 @@ Some best resources to refer (only for patience people):
   #+begin_src emacs-lisp
     (set-face-attribute
      'default nil
-     :family (if d/on-droid "Maple Mono NF" "Aporetic Sans Mono")
-     :height (if d/on-droid 170 140))
+     :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
+     :height (if d/on-droid 170 130))
     (set-face-attribute
      'variable-pitch nil
-     :family (if d/on-droid "Inter" "Aporetic Sans")
+     :family (if d/on-droid "Inter" "Code D Haki")
      :height 1.1)
-    (set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Aporetic Sans Mono"))
+    (set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
   #+end_src
 
 - font-lock
@@ -7807,39 +7880,18 @@ Some best resources to refer (only for patience people):
        (bg-mode-line-active "{{colors.surface_container.default.hex}}")
        ))
 
-    (defface d/org-agenda-foss-asap
-      '((t (:foreground "{{colors.secondary.default.hex}}"
-            :weight bold)))
-      "Urgent FOSS agenda items.")
-
-    (defface d/org-agenda-foss-work
-      '((t (:foreground "{{colors.tertiary.default.hex}}"
-            :weight semi-bold)))
-      "Regular FOSS work agenda items.")
-
-    (defface d/org-agenda-learning
-      '((t (:foreground "{{colors.on_secondary_container.default.hex}}")))
-      "Learning and study agenda items.")
-
-    (defface d/org-agenda-waiting
-      '((t (:foreground "{{colors.outline_variant.default.hex}}"
-            :slant italic)))
-      "Waiting or inactive agenda items.")
-
-    (defface d/org-super-agenda-header
-      '((t (:foreground "{{colors.on_surface.default.hex}}"
-                        :background "{{colors.surface_container_low.default.hex}}"
-                        :weight bold
-                        :height 1.2
-                        :box (:line-width 2
-                                          :color "{{colors.surface_container_high.default.hex}}"))))
-      "Face for org-super-agenda group headers.")
-
     (dolist (color matugen-color-palette)
       (let ((key (car color))
             (new-value (cdr color)))
         (setf (cdr (assoc key modus-vivendi-palette-overrides)) new-value)))
     (load-theme 'modus-vivendi 'no-confirm 'no-enable)
+    (modus-themes-with-colors
+      (custom-set-faces
+       ;; Add "padding" to the mode lines
+       `(tab-bar  ((,c :height 0.75)))
+       `(mode-line ((,c :height 0.9  :box (:line-width 5 :color ,bg-mode-line-active))))
+       `(mode-line-active ((,c :height 0.9 :box (:line-width 5 :color ,bg-mode-line-active))))
+       `(mode-line-inactive ((,c :height 0.9 :box (:line-width 5 :color ,bg-mode-line-inactive))))))
   #+end_src
 
 *** Status bar/Mode-line
@@ -7962,7 +8014,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
       (org-clock-in-switch-to-state "STARTED")
       
-      (org-refile-targets '( (org-default-notes-file :maxlevel . 5) (nil :maxlevel . 6) ))
+      (org-refile-targets '( (org-agenda-files :maxlevel . 5) (nil :maxlevel . 6) ))
 
       (org-directory "~/d-sync/notes/")
       (org-default-notes-file (concat org-directory "d-brain.org")) ;; my second brain in OBTF
@@ -8060,19 +8112,20 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
     (defvar d/capture-blog-filename "")
 
     (use-package org-capture :ensure nil :after org
-      :bind  (("C-c c" . org-capture)
+      :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-s j" . org-capture)
               ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
       :custom
+      ;; I use tempel template names here, so M-+ inserts in buffer for whole template
       (org-capture-templates
-       `(("j" "Quick → foss"      plain (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
+       `(("j" "Quick → foss"       entry (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
          ("f" "FOSS")
-         ("ft" "FOSS Task"         plain (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
-         ("fm" "FOSS Meeting"      plain (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
-         ("fs" "FOSS Standup"      plain (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
-         ("fl" "FOSS Log"          plain (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
-         ("fd" "FOSS Decision"     plain (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
-         ("f1" "FOSS 1-on-1"       plain (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-         ("d"  "D Brain"           plain (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+         ("ft" "FOSS Task"         entry (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
+         ("fm" "FOSS Meeting"      entry (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
+         ("fs" "FOSS Standup"      entry (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
+         ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
+         ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
+         ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
+         ("d"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
          ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
          ("b"  "Blog")
          ("bb" "Blog Post"         plain (file ,(lambda ()
@@ -8084,14 +8137,14 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
          ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
          ("bp" "Blog Task"         plain (file+headline "~/d-git/d-site/README.org" "Tasks") "blog-task%?")
          ("fw" "FOSS Engineering")
-         ("fwb" "Bug Log"          plain (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
-         ("fwp" "PR Review"        plain (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
-         ("fww" "Weekly Review"    plain (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
+         ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
+         ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
+         ("fww" "Weekly Review"    entry (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
          ("n"  "Notes")
-         ("nt" "TIL"               plain (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
-         ("nr" "Reading Note"      plain (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
-         ("na" "Atomic Note"       plain (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
-         ("m"  "Media"             plain (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
+         ("nt" "TIL"               entry (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
+         ("nr" "Reading Note"      entry (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
+         ("na" "Atomic Note"       entry (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
+         ("m"  "Media"             entry (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
          ("c"  "Contact"           plain (file "contacts.org")             "* contact%?")
          ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
   #+end_src
@@ -8267,18 +8320,19 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 - Acts as the minimal zettelkasten links, and having citation-reference relation.
 
   #+begin_src emacs-lisp
-  (use-package org-super-links :unless d/on-droid :after org
-    :bind ((:map org-mode-map
-                 ("C-c s s" . org-super-links-link)
-                 ("C-c s l" . org-super-links-store-link)
-                 ("C-c s C-l" . org-super-links-insert-link)
-                 ("C-c s d" . org-super-links-quick-insert-drawer-link)
-                 ("C-c s i" . org-super-links-quick-insert-inline-link)
-                 ("C-c s C-d" . org-super-links-delete-link)))
-    :config
-    (setopt org-super-links-related-into-drawer "REFERENCE"
-            org-super-links-link-prefix 'org-super-links-link-prefix-timestamp
-            org-super-links-backlink-into-drawer "CITATION"))
+    (use-package org-super-links :unless d/on-droid :after org
+      :bind ((:map org-mode-map
+                   ("C-c s s" . org-super-links-link)
+                   ("C-c s l" . org-super-links-store-link)
+                   ("C-c s C-l" . org-super-links-insert-link)
+                   ("C-c s d" . org-super-links-quick-insert-drawer-link)
+                   ("C-c s i" . org-super-links-quick-insert-inline-link)
+                   ("C-c s C-d" . org-super-links-delete-link)))
+      :config
+      (advice-add 'org-capture :before #'org-super-links-store-link)
+      (setopt org-super-links-related-into-drawer "REFERENCE"
+              org-super-links-link-prefix 'org-super-links-link-prefix-timestamp
+              org-super-links-backlink-into-drawer "CITATION"))
   #+end_src
 
 **** appointment-appt org notify
@@ -8486,18 +8540,20 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                     :xkb-layouts "us" :xkb-options "ctrl:nocaps")
          (trackpoint :accel-speed 0.5)))
       (ewm-idle 200)
-      (focus-follows-mouse t) (mouse-autoselect-window t)
+      (ewm-focus-follows-mouse t) (mouse-autoselect-window t)
+      (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
+      (ewm-unfocused-alpha 0.8)
       :bind (:map ewm-mode-map
                   ("s-<tab>" . tab-next) ("s-S-<tab>" . tab-previous)
                   ("s-n" . tab-next) ("s-p" . tab-previous)
                   ("s-j" . next-buffer) ("s-k" . previous-buffer)
-                  ("s-l" . ewm-next-surface-buffer) ("s-h" . ewm-prev-surface-buffer)
+                  ("s-l" . ewm-frame-right) ("s-h" . ewm-frame-left)
                   ("C-x C-c" . nil) ("s-E" . nil)
                   ("s-w" . d/insert-bookmark-link) ("s-W" . d/firefox-history-insert) ("s-`" . d/insert-icon)
                   ("s-i" . ewm-link-handler-unified) ("s-o" . ewm-handle-link)
                   ("s-d" . ewm-launch))
       :config
-      (ewm-text-input--auto-disable) (ewm-text-input-mode -1)
+      (ewm-text-input--auto-disable)
       (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
       (add-to-list 'display-buffer-alist
                    '((lambda (buf _)
@@ -8628,7 +8684,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
   (defvar ewm-link-handlers
     `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
-      ("Open via GlideFox"                 . "glide --private-window")
+      ("GlideFox Private window"           . "glide-browser --private-window")
+      ("GlideFox Normal Window"            . "glide-browser")
       ("Open via Brave"                    . "brave")
       ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
       ("Open via Chromium"                 . "chromium")
@@ -8756,7 +8813,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                       (sit-for 0.5)
                       (insert-file-contents "~/.local/bin/pass.txt")
                       (buffer-string))
-                  (when (string-match (rx "https://" (one-or-more (not (any space "]")))) selected)
+                  (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                     (match-string 0 selected)))))
       (when url (if return url (insert url)))))
 #+end_src

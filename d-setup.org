@@ -542,6 +542,7 @@ Emacs configuration is crafted slowly by learning from all users in community. E
       services.logind.settings.Login = {
         HandleLidSwitch = "suspend";
         HandlePowerKey = "suspend";
+        HandleLidSwitchExternalPower = "ignore";
       };
     }
   #+end_src
@@ -563,7 +564,8 @@ Emacs configuration is crafted slowly by learning from all users in community. E
 
 *** powerManagement
 - laptop efficient power management
-**** power-profile
+
+**** COMMENT power-profile
 - A ppd used by gnome and kde plasma
 - Commenting as on [2024-04-11 Thu], read that ppd is better recommended to AMD cpu, so switching to tlp.
 - As on 2024-10-21, In matrix K900 suggested to go for PPD
@@ -572,15 +574,36 @@ Emacs configuration is crafted slowly by learning from all users in community. E
     {
       services = {
     	power-profiles-daemon.enable = true;
-    	upower.enable = true;
     	};
     }
   #+end_src
+
+**** auto-cpu-freq
+- As on [2026-05-15 Fri] trying if auto-cpu-freq feels better than ppd.
+
+#+begin_src nix
+  {
+    services.auto-cpufreq = {
+      enable = true;
+      settings = {
+        charger = {
+          governor = "performance";
+          turbo = "auto";
+        };
+        battery = {
+          governor = "powersave";
+          turbo = "auto";
+        };
+      };
+    };
+  }
+#+end_src
 
 **** thermald
 #+begin_src nix 
   {
     services.thermald.enable = true;
+    services.upower.enable = true;
   }
 #+end_src
 

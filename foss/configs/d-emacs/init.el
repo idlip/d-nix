@@ -1628,7 +1628,7 @@ absolute path. Finally load eglot."
                        )))
   (ewm-surface-mode . mode-line-invisible-mode)
   :custom
-  (ewm-animations-enabled nil)
+  (ewm-animations-enabled t)
   (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
                        ("HDMI-A-1" :scale 1.5)))
   (ewm-intercept-prefixes

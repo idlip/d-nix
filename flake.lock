@@ -128,11 +128,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1780679798,
-        "narHash": "sha256-DjUDwodVN4U0DJNnFdxT09Gw1lrUfOst0fVNwWojh/M=",
+        "lastModified": 1781011266,
+        "narHash": "sha256-gBOiFXK05aFKelxvEAOq2IYAF/qvj8W0pC+WMmZtptg=",
         "ref": "refs/heads/master",
-        "rev": "26ec7403fb4abda2da55756649e17a4a6970ddb9",
-        "revCount": 882,
+        "rev": "1e6ad0c9c8f592e25bb3976f353cc587a5ad878c",
+        "revCount": 889,
         "type": "git",
         "url": "https://codeberg.org/ezemtsov/ewm"
       },

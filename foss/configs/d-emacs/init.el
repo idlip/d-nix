@@ -78,7 +78,7 @@ The DWIM behaviour of this command is as follows:
  standard-indent 4)
 (global-so-long-mode 1)
 (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-(modify-all-frames-parameters '((alpha-background . 95) (window-right-divider-width . 10)))
+(modify-all-frames-parameters '((alpha-background . 100) (window-right-divider-width . 10)))
 (window-divider-mode 1)
 
 (dolist (cmd '(narrow-to-region
@@ -212,6 +212,7 @@ The DWIM behaviour of this command is as follows:
  dired-auto-revert-buffer #'dired-directory-changed-p
  dired-create-destination-dirs 'ask
  dired-create-destination-dirs-on-trailing-dirsep t
+ dired-open-extensions '(("png"  . "swayimg") ("pdf" . "sioyek") ("mp4"  . "mpv"))
  )
 
 (setopt wdired-allow-to-change-permissions t
@@ -373,8 +374,9 @@ The DWIM behaviour of this command is as follows:
 (setopt uniquify-buffer-name-style 'forward)
 
 (add-to-list 'display-buffer-alist
-             '((or (derived-mode . occur-mode) (derived-mode . eshell-mode)
-                   (derived-mode . eat-mode) (derived-mode . help-mode)
+             '((or (derived-mode . occur-mode)
+                   (derived-mode . eshell-mode) (derived-mode . eat-mode) (derived-mode . ghostel-mode)
+                   (derived-mode . help-mode)
                    (derived-mode . term-mode) (derived-mode . compilation-mode)
                    (derived-mode . shell-mode) (derived-mode . grep-mode) (derived-mode . shell-command-mode)
                    (derived-mode . Buffer-menu-mode) (derived-mode . log-view-mode))
@@ -459,6 +461,40 @@ The DWIM behaviour of this command is as follows:
                ("M-s s" . consult-history)))
   :custom
   (eshell-buffer-maximum-lines 10000) (eshell-history-size 10000))
+
+(use-package ghostel
+  :bind (("C-x m" . ghostel)
+         ("C-x p c" . ghostel-compile)
+         :map ghostel-semi-char-mode-map
+         ("C-s"  . consult-line)
+         ;; ("M-<backspace>" . ghostel-backward-kill-word)
+         ;; ;; I'm used to go up/down the shell history with M-n/p from eshell
+         ;; ;; Simulate this behavior in ghostel by sending C-p and C-n
+         ("M-p" . (lambda () (interactive) (ghostel-send-key "p" "ctrl")))
+         ("M-n" . (lambda () (interactive) (ghostel-send-key "n" "ctrl")))
+         :map project-prefix-map
+         ("m" . ghostel-project)
+         ("M" . ghostel-project-list-buffers))
+  :config
+  (defun ghostel-send-C-k-and-kill ()
+    "Send `C-k' to ghostel.
+Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
+    (interactive)
+    (kill-ring-save (point) (line-end-position))
+    (ghostel-send-key "k" "ctrl"))
+
+  (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
+  (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t)
+  (add-to-list 'ghostel-eval-cmds '("magit-status-setup-buffer" magit-status-setup-buffer)))
+
+(use-package ghostel-eshell
+  :hook (eshell-load . ghostel-eshell-visual-command-mode))
+
+(use-package ghostel-compile
+  :hook (after-init . ghostel-compile-global-mode))
+
+(use-package ghostel-comint
+  :hook (after-init . ghostel-comint-global-mode))
 
 (setq comint-pager "cat")
 (setenv "MANPAGER" "cat") ;; or mxp script
@@ -1428,12 +1464,6 @@ absolute path. Finally load eglot."
             :deadline future
             :order 1)
 
-     ;; Today's time grid + scheduled-for-today
-     (:name "📌 Today"
-            :time-grid t
-            :scheduled today
-            :order 2)
-
      ;; Active FOSS work — file-based match, no tag needed
      (:name "🚨 FOSS Active"
             :and (:todo ("TODO" "ONGO") :file-path "foss")
@@ -1621,11 +1651,9 @@ absolute path. Finally load eglot."
 
 (use-package ewm :defer t
   :hook
-  (emacs-startup . (lambda () (interactive)
-                     (when ewm-mode
-                       (ewm-launcher--execute "noctalia-shell" 'start-process)
-                       ;; (ewm-launcher--execute "vicinae server" 'start-process)
-                       )))
+  (ewm-mode . (lambda () (interactive)
+                (start-process-shell-command "noctalia-shell" "*noctalia-shell*" "noctalia-shell")
+                ))
   (ewm-surface-mode . mode-line-invisible-mode)
   :custom
   (ewm-animations-enabled t)
@@ -1666,7 +1694,7 @@ absolute path. Finally load eglot."
                '((lambda (buf _)
                    (with-current-buffer buf
                      (and (bound-and-true-p ewm-surface-app)
-                          (member ewm-surface-app '("foot" "mpv")))))
+                          (member ewm-surface-app '("mpv")))))
                  (display-buffer-reuse-mode-window display-buffer-at-bottom)
                  (dedicated . t)
                  (window-height . 0.3)

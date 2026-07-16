@@ -181,8 +181,8 @@
 		  skiaEmacsBase = pkgs.emacs-git-pgtk.overrideAttrs (o: {
 		    src = pkgs.fetchgit {
 		      url = "https://codeberg.org/ezemtsov/emacs.git";
-		      rev = "ce465c8bce7e65e91b9711947e29790c95075315";
-		      hash = "sha256-SsHcLX9ffD6rO7D6ajirknn1DNQFj090Mdztm5MZdXw=";
+		      rev = "f2e4808337c384fbcd76ec6392062c9976c53366";
+		      hash = "sha256-YRa2yvGW431AmAJirtWqzxNpykiL4qTYkT7qsF4D3zM=";
 		    };
 		    configureFlags = o.configureFlags ++ [ "--with-skia" ];
 		    buildInputs = o.buildInputs ++ (with pkgs; [ skia libepoxy ]);
@@ -214,7 +214,7 @@
 	      # toc-org
 	      org-ql ox-hugo markdown-mode typst-ts-mode
 	      flycheck consult-flycheck flycheck-eglot org-re-reveal
-		    flycheck-vale
+		    flycheck-vale ghostel elfeed ox-typst
 		    verb forge melpaPackages.mastodon melpaPackages.telega
 	      osConfig.programs.ewm.ewmPackage
 	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {

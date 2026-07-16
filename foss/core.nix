@@ -79,7 +79,6 @@
      AllowSuspend = "yes";
     };
     # Avoid long stop job (easyeffects)
-    systemd.user.extraConfig = ''DefaultTimeoutStopSec=10s'';
     systemd.settings.Manager = {
   	DefaultTimeoutStopSec = "10s";
     };
@@ -401,7 +400,27 @@
       image = ./configs/chinese-dragon.jpg;
       polarity = "dark";
   
-      base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+      # base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+  
+      base16Scheme = {
+        slug = "modus-vivendi-d"; scheme = "Modus Vivendi";
+        base00 = "000000"; # bg-main
+        base01 = "1B2A24"; # bg-inactive (status bar / mode-line-active bg)
+        base02 = "248F6C"; # bg-completion (your region/selection bg)
+        base03 = "B4AEAE"; # fg-dim (comments)
+        base04 = "646464"; # border (stock, dark fg for status bars)
+        base05 = "FFFFFF"; # fg-main
+        base06 = "FAB387"; # fg-heading-2, peach
+        base07 = "FFFFEE"; # prose-tag, near-white cream
+        base08 = "FF5F59"; # red, stock
+        base09 = "DB7B5F"; # rust, stock (orange slot)
+        base0A = "D0BC00"; # yellow, stock
+        base0B = "44BC44"; # green, stock
+        base0C = "00D3D0"; # cyan, stock
+        base0D = "2FAFFF"; # blue, stock
+        base0E = "AB82FF"; # fg-heading-1, your signature purple
+        base0F = "C0965B"; # gold, stock (brown slot)
+      };
   
       cursor = {
         package = pkgs.maplestory-cursor;

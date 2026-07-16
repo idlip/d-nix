@@ -367,7 +367,6 @@ Emacs configuration is crafted slowly by learning from all users in community. E
        AllowSuspend = "yes";
       };
       # Avoid long stop job (easyeffects)
-      systemd.user.extraConfig = ''DefaultTimeoutStopSec=10s'';
       systemd.settings.Manager = {
     	DefaultTimeoutStopSec = "10s";
       };
@@ -933,7 +932,27 @@ Pipewire setup, just these lines enough to make sane default for it
         image = ./configs/chinese-dragon.jpg;
         polarity = "dark";
 
-        base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+        # base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+
+        base16Scheme = {
+          slug = "modus-vivendi-d"; scheme = "Modus Vivendi";
+          base00 = "000000"; # bg-main
+          base01 = "1B2A24"; # bg-inactive (status bar / mode-line-active bg)
+          base02 = "248F6C"; # bg-completion (your region/selection bg)
+          base03 = "B4AEAE"; # fg-dim (comments)
+          base04 = "646464"; # border (stock, dark fg for status bars)
+          base05 = "FFFFFF"; # fg-main
+          base06 = "FAB387"; # fg-heading-2, peach
+          base07 = "FFFFEE"; # prose-tag, near-white cream
+          base08 = "FF5F59"; # red, stock
+          base09 = "DB7B5F"; # rust, stock (orange slot)
+          base0A = "D0BC00"; # yellow, stock
+          base0B = "44BC44"; # green, stock
+          base0C = "00D3D0"; # cyan, stock
+          base0D = "2FAFFF"; # blue, stock
+          base0E = "AB82FF"; # fg-heading-1, your signature purple
+          base0F = "C0965B"; # gold, stock (brown slot)
+        };
 
         cursor = {
           package = pkgs.maplestory-cursor;
@@ -1304,8 +1323,8 @@ Pipewire setup, just these lines enough to make sane default for it
     	  skiaEmacsBase = pkgs.emacs-git-pgtk.overrideAttrs (o: {
     	    src = pkgs.fetchgit {
     	      url = "https://codeberg.org/ezemtsov/emacs.git";
-    	      rev = "ce465c8bce7e65e91b9711947e29790c95075315";
-    	      hash = "sha256-SsHcLX9ffD6rO7D6ajirknn1DNQFj090Mdztm5MZdXw=";
+    	      rev = "f2e4808337c384fbcd76ec6392062c9976c53366";
+    	      hash = "sha256-YRa2yvGW431AmAJirtWqzxNpykiL4qTYkT7qsF4D3zM=";
     	    };
     	    configureFlags = o.configureFlags ++ [ "--with-skia" ];
     	    buildInputs = o.buildInputs ++ (with pkgs; [ skia libepoxy ]);
@@ -1337,7 +1356,7 @@ Pipewire setup, just these lines enough to make sane default for it
           # toc-org
           org-ql ox-hugo markdown-mode typst-ts-mode
           flycheck consult-flycheck flycheck-eglot org-re-reveal
-    	    flycheck-vale
+    	    flycheck-vale ghostel elfeed ox-typst
     	    verb forge melpaPackages.mastodon melpaPackages.telega
           osConfig.programs.ewm.ewmPackage
           # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
@@ -5630,7 +5649,7 @@ Pipewire setup, just these lines enough to make sane default for it
      standard-indent 4)
     (global-so-long-mode 1)
     (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-    (modify-all-frames-parameters '((alpha-background . 95) (window-right-divider-width . 10)))
+    (modify-all-frames-parameters '((alpha-background . 100) (window-right-divider-width . 10)))
     (window-divider-mode 1)
 
     (dolist (cmd '(narrow-to-region
@@ -5817,6 +5836,7 @@ Pipewire setup, just these lines enough to make sane default for it
      dired-auto-revert-buffer #'dired-directory-changed-p
      dired-create-destination-dirs 'ask
      dired-create-destination-dirs-on-trailing-dirsep t
+     dired-open-extensions '(("png"  . "swayimg") ("pdf" . "sioyek") ("mp4"  . "mpv"))
      )
   #+end_src
 
@@ -7885,6 +7905,8 @@ Some best resources to refer (only for patience people):
 #+end_src
 
 - Matugen theme palette via noctalia shell
+  Only con is, when it refreshes there is 1s white flash.
+
   #+begin_src elisp :tangle ~/.config/noctalia/templates/emacs.el
     ;; -*- lexical-binding: t; -*-
     (setq
@@ -8290,12 +8312,6 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                 :deadline future
                 :order 1)
 
-         ;; Today's time grid + scheduled-for-today
-         (:name "📌 Today"
-                :time-grid t
-                :scheduled today
-                :order 2)
-
          ;; Active FOSS work — file-based match, no tag needed
          (:name "🚨 FOSS Active"
                 :and (:todo ("TODO" "ONGO") :file-path "foss")
@@ -8554,11 +8570,9 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
   #+begin_src emacs-lisp
     (use-package ewm :defer t
       :hook
-      (emacs-startup . (lambda () (interactive)
-                         (when ewm-mode
-                           (ewm-launcher--execute "noctalia-shell" 'start-process)
-                           ;; (ewm-launcher--execute "vicinae server" 'start-process)
-                           )))
+      (ewm-mode . (lambda () (interactive)
+                    (start-process-shell-command "noctalia-shell" "*noctalia-shell*" "noctalia-shell")
+                    ))
       (ewm-surface-mode . mode-line-invisible-mode)
       :custom
       (ewm-animations-enabled t)
@@ -8599,7 +8613,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                    '((lambda (buf _)
                        (with-current-buffer buf
                          (and (bound-and-true-p ewm-surface-app)
-                              (member ewm-surface-app '("foot" "mpv")))))
+                              (member ewm-surface-app '("mpv")))))
                      (display-buffer-reuse-mode-window display-buffer-at-bottom)
                      (dedicated . t)
                      (window-height . 0.3)

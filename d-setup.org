@@ -1507,6 +1507,11 @@ Pipewire setup, just these lines enough to make sane default for it
       const words = needle.toLowerCase().trim().split(/\s+/);
       return words.every(word => hay.includes(word));
   }
+
+  function history_frecency(item: browser.history.HistoryItem): number {
+      const age_hours = (Date.now() - (item.lastVisitTime ?? 0)) / 3_600_000;
+      return (item.visitCount ?? 0) / (age_hours + 2);
+  }
 #+end_src
 
 - func to show completion for tabs
@@ -1743,7 +1748,9 @@ Pipewire setup, just these lines enough to make sane default for it
           });
       }
 
-      for (const item of history) {
+      const ranked_history = history.slice().sort((a, b) => history_frecency(b) - history_frecency(a));
+
+      for (const item of ranked_history) {
           const canonical = (item.url || '').split('#')[0];
           if (!item.url || seen.has(canonical)) continue;
           seen.add(canonical);
@@ -1770,37 +1777,38 @@ Pipewire setup, just these lines enough to make sane default for it
 
 - open a tab/link in a container (doing by mouse is lazy)
 #+begin_src js :tangle ~/.config/glide/glide.ts
+  async function pick_container_for_url(url: string) {
+      const ci = (browser as any).contextualIdentities;
+      const win = await browser.windows.getCurrent();
+
+      if (win.incognito || !ci) {
+          await browser.tabs.create({ url, active: true });
+          return;
+      }
+
+      const containers = await ci.query({});
+      const wins = await browser.windows.getAll({ windowTypes: ['normal'] });
+      const normal_window_id = wins.find(w => !w.incognito)?.id;
+      const create_in = (cs_id?: string) =>
+            (browser.tabs.create as any)({ url, active: true, windowId: normal_window_id, ...(cs_id && { cookieStoreId: cs_id }) });
+
+      glide.commandline.show({
+          title: `Container for: ${url.length > 50 ? url.slice(0, 50) + '…' : url}`,
+          options: [
+              { label: 'Default', description: 'no container',
+                matches({ input }: any) { return orderless_match('default', input); },
+                async execute() { await create_in(); } },
+              ...containers.map((c: any) => ({
+                  label: c.name, description: c.color,
+                  matches({ input }: any) { return orderless_match(c.name, input); },
+                  async execute() { await create_in(c.cookieStoreId); },
+              })),
+          ],
+      });
+  }
 
   async function show_container_open() {
-      await show_universal_open(false, undefined, async (url) => {
-          const ci = (browser as any).contextualIdentities;
-          const win = await browser.windows.getCurrent();
-
-          if (win.incognito || !ci) {
-              await browser.tabs.create({ url, active: true });
-              return;
-          }
-
-          const containers = await ci.query({});
-          const wins = await browser.windows.getAll({ windowTypes: ['normal'] });
-          const normal_window_id = wins.find(w => !w.incognito)?.id;
-          const create_in = (cs_id?: string) =>
-                (browser.tabs.create as any)({ url, active: true, windowId: normal_window_id, ...(cs_id && { cookieStoreId: cs_id }) });
-
-          glide.commandline.show({
-              title: `Container for: ${url.length > 50 ? url.slice(0, 50) + '…' : url}`,
-              options: [
-                  { label: 'Default', description: 'no container',
-                    matches({ input }: any) { return orderless_match('default', input); },
-                    async execute() { await create_in(); } },
-                  ...containers.map((c: any) => ({
-                      label: c.name, description: c.color,
-                      matches({ input }: any) { return orderless_match(c.name, input); },
-                      async execute() { await create_in(c.cookieStoreId); },
-                  })),
-              ],
-          });
-      });
+      await show_universal_open(false, undefined, pick_container_for_url);
   }
 #+end_src
 
@@ -2015,6 +2023,53 @@ Pipewire setup, just these lines enough to make sane default for it
   }
 #+end_src
 
+- Custom Context menu
+  #+begin_src js :tangle ~/.config/glide/glide.ts
+    async function setup_context_menus() {
+        await browser.menus.removeAll();
+
+        browser.menus.create({
+            id: "yank-link-org",
+            title: "Yank as org-link",
+            contexts: ["link"],
+            onclick(info) {
+                if (!info.linkUrl) return;
+                void navigator.clipboard.writeText(`[[${info.linkUrl}][${info.linkText || info.linkUrl}]]`);
+            },
+        });
+
+        browser.menus.create({
+            id: "yank-link-markdown",
+            title: "Yank as markdown",
+            contexts: ["link"],
+            onclick(info) {
+                if (!info.linkUrl) return;
+                void navigator.clipboard.writeText(`[${info.linkText || info.linkUrl}](${info.linkUrl})`);
+            },
+        });
+
+        browser.menus.create({
+            id: "open-link-container",
+            title: "Open in container…",
+            contexts: ["link"],
+            onclick(info) {
+                if (!info.linkUrl) return;
+                void pick_container_for_url(info.linkUrl);
+            },
+        });
+
+        browser.menus.create({
+            id: "yank-selection-org-quote",
+            title: "Yank as org quote",
+            contexts: ["selection"],
+            onclick(info) {
+                if (!info.selectionText) return;
+                void navigator.clipboard.writeText(`#+begin_quote\n${info.selectionText}\n#+end_quote`);
+            },
+        });
+    }
+  #+end_src
+
 - Copy opened tabs link in text format (org, md, plain)
 #+begin_src js :tangle ~/.config/glide/glide.ts
 
@@ -2166,6 +2221,59 @@ Pipewire setup, just these lines enough to make sane default for it
   }
 #+end_src
 
+- Setup notification from firefox (future usecase)
+  #+begin_src js :tangle ~/.config/glide/glide.ts
+    async function notify(title: string, message: string, options?: Partial<browser.notifications.CreateNotificationOptions>) {
+        return browser.notifications.create(undefined, {
+            type: "basic",
+            title,
+            message,
+            iconUrl: "chrome://branding/content/icon32.png",
+            ...options,
+        });
+    }
+
+    function handle_tab_updated(
+        _tab_id: number,
+        change_info: browser.tabs.OnUpdatedChangeInfoType,
+        tab: browser.tabs.Tab,
+    ): void {
+        if (change_info.status !== 'complete' || tab.active) return;
+        notify("Tab finished loading", tab.title || tab.url || 'Untitled');
+    }
+
+    function setup_notifications() {
+        browser.tabs.onUpdated.removeListener(handle_tab_updated);
+        browser.tabs.onUpdated.addListener(handle_tab_updated, { properties: ['status'] });
+    }
+  #+end_src
+
+- Tab auto discard
+#+begin_src js :tangle ~/.config/glide/glide.ts
+  const IDLE_DISCARD_SECONDS = 15 * 60;
+
+  async function discard_idle_tabs() {
+      const tabs = await browser.tabs.query({});
+      const eligible = tabs.filter(t => !t.active && !t.pinned && !t.audible && !t.discarded);
+      if (!eligible.length) return;
+
+      for (const tab of eligible) {
+          if (tab.id !== undefined) await browser.tabs.discard(tab.id);
+      }
+      notify("Idle auto-discard", `${eligible.length} background tab${eligible.length === 1 ? '' : 's'} discarded`);
+  }
+
+  function handle_idle_state_changed(state: browser.idle.IdleState): void {
+      if (state === 'idle') void discard_idle_tabs();
+  }
+
+  function setup_idle_discard() {
+      browser.idle.setDetectionInterval(IDLE_DISCARD_SECONDS);
+      browser.idle.onStateChanged.removeListener(handle_idle_state_changed);
+      browser.idle.onStateChanged.addListener(handle_idle_state_changed);
+  }
+#+end_src
+
 - Add userchome css styles to glide browser
 #+begin_src js :tangle ~/.config/glide/glide.ts
 
@@ -2176,7 +2284,7 @@ Pipewire setup, just these lines enough to make sane default for it
   function setup_styles() {
       glide.styles.add(css`
       :root {
-        --completion-color: #4dd9e5;
+        --completion-color: #248f6c;
         --completion-bg: #222b32;
         --completion-opacity: 0.7;
         --glide-fallback-mode: #666;
@@ -2260,6 +2368,7 @@ Pipewire setup, just these lines enough to make sane default for it
           "browser.download.open_pdf_attachments_inline": true,
           "browser.tabs.loadBookmarksInTabs": true,
           "browser.bookmarks.openInTabClosesMenu": false,
+          "browser.nova.enabled": false, // purple accent?
           "findbar.highlightAll": true,
       };
 
@@ -2358,7 +2467,6 @@ Pipewire setup, just these lines enough to make sane default for it
 
 - Delete all preset (vim) keymaps. Map everything and excmds/funcs to emacs mode of keybindings
 #+begin_src js :tangle ~/.config/glide/glide.ts
-
   function setup_keymaps() {
       glide.keymaps.list().forEach((km) => glide.keymaps.del(km.mode, km.lhs));
 
@@ -2408,9 +2516,9 @@ Pipewire setup, just these lines enough to make sane default for it
       glide.keymaps.set("command", "<C-d>", "commandline_delete");
 
       // Tab management
-      glide.keymaps.set("normal", "<leader><leader>", "commandline_show tab ");
-      glide.keymaps.set("normal", "<C-x>b", "commandline_show tab ");
-      glide.keymaps.set(NIK, "<leader>b", "commandline_show tab ");
+      glide.keymaps.set(NIK, "<leader><leader>", "universal_open");
+      glide.keymaps.set(NIK, "<C-x>b", "universal_open");
+      glide.keymaps.set(NIK, "<leader>b", "universal_open");
       glide.keymaps.set(["normal", "insert"], "<C-j>", "tab_next");
       glide.keymaps.set(["normal", "insert"], "<C-k>", "tab_prev");
       glide.keymaps.set(["normal", "insert"], "<A-n>", "tab_next");
@@ -2535,7 +2643,12 @@ Pipewire setup, just these lines enough to make sane default for it
       setup_prefs();
       setup_excmds();
       setup_keymaps();
-      glide.autocmds.create("ConfigLoaded", setup_redirects);
+      glide.autocmds.create("ConfigLoaded", () => {
+          setup_redirects();
+          setup_notifications();
+          setup_idle_discard();
+          void setup_context_menus();
+      });
   }
 
   init();

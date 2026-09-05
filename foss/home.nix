@@ -41,7 +41,7 @@
 	    cacheHome = config.home.homeDirectory + "/.local/cache";
 	    userDirs = {
 	      enable = true;
-        setSessionVariables = true;
+	      setSessionVariables = true;
 	      createDirectories = false;
 	      documents =  "${config.home.homeDirectory}/docs";
 	      download = "${config.home.homeDirectory}/dloads";
@@ -71,21 +71,6 @@
 	      };
 	    };
 	
-	    # portal = {
-	    #   enable = true;
-	    #   extraPortals = [
-		  #       pkgs.xdg-desktop-portal-gnome
-		  #       pkgs.xdg-desktop-portal-gtk
-		  #   ];
-	    #   # config = {
-	    #   #   ewm = {
-	    #   #     default = "gnome;gtk";
-	    #   #     "org.freedesktop.impl.portal.Access" = "gtk";
-	    #   #     "org.freedesktop.impl.portal.Notification" = "gtk";
-	    #   #     "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
-	    #   #   };
-	    #   # };
-	    # };
 	  };
 	  xdg.dataFile."applications/d-stuff.desktop".text = ''
 	    [Desktop Entry]
@@ -173,16 +158,11 @@
 	      mouse = {
 	        hide-when-typing = "yes";
 	      };
-	      colors = {
-	        alpha = lib.mkForce "0.9";
-	      };
 	    };
 	  };
 	}
 	{
 	  programs.emacs = {
-	    # emacs31-pwayl from ewm's own overlay (nix/emacs.nix): emacs-git (master)
-	    # base + pwayl/skia, no GTK/pgtk/X. See core.nix nixpkgs.overlays.
 	    enable = true;
 	    package = pkgs.emacs31-pwayl;
 	    extraPackages = (epkgs: (with epkgs; [
@@ -200,9 +180,9 @@
 	      # ess
 	      # webfeeder engrave-faces
 	      # toc-org
-	      org-ql ox-hugo markdown-mode typst-ts-mode
+	      org-ql typst-ts-mode
 	      flycheck consult-flycheck flycheck-eglot org-re-reveal
-	      flycheck-vale ghostel elfeed ox-typst
+	      flycheck-vale elfeed ox-typst
 	      verb forge melpaPackages.mastodon melpaPackages.telega
 	      osConfig.programs.ewm.ewmPackage
 	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
@@ -221,7 +201,15 @@
 	          hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
 	        };
 	      })
-	
+	      (melpaBuild {
+		      pname = "rio";
+		      version = "20260903";
+		      src = pkgs.fetchgit {
+	          url = "https://codeberg.org/ezemtsov/el-rio.git";
+	          rev = "refs/heads/master";
+	          hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
+		      };
+		    })
 	      (melpaBuild {
 	        pname = "org-super-links";
 	        version = "20250621";
@@ -411,18 +399,18 @@
 	  home.packages = with pkgs; [
 	    # screenshot
 	    grim slurp
-		libreoffice-fresh
+		  libreoffice
 	
 	    libnotify libsixel
 	    brightnessctl
 	    wtype gtk3
-	    swaybg swayimg wlsunset
+	    swayimg
 	    hyprshot gpu-screen-recorder noctalia-shell vicinae
 	
 	    wl-screenrec wl-mirror wlr-randr
 	    wl-clipboard-rs xwayland-satellite
 	    mupdf poppler-utils ghostscript # for doc-view
-	    uv prettier ruff
+	    uv prettier ruff just imagemagick librsvg
 	
 	    pavucontrol pulsemixer playerctl
 	    transmission_4-gtk
@@ -511,7 +499,7 @@
 	      controlPersist = "10m";
 	      forwardX11Trusted = false;
 	      forwardX11 = false;
-	      SetEnv = { TERM= "xterm-256color";};
+	      SetEnv = {TERM="xterm-256color";};
 	      TCPKeepAlive = "yes";
 	    };
 	  };

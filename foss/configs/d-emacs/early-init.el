@@ -26,6 +26,10 @@
 (scroll-bar-mode -1)
 (set-fringe-mode 10)
 
+(setq gnutls-verify-error t)
+(setq tls-checktrust t)
+(setq gnutls-min-prime-bits 3072)
+
 (defconst d/on-droid (eq system-type 'android))
 (defconst d/on-foss (string= (system-name) "foss"))
 (defconst d/on-gdk (string= (system-name) "gdk"))
@@ -39,6 +43,23 @@
 				                    "/data/data/com.termux/files/usr/lib"
 				                    (getenv "LD_LIBRARY_PATH")))
   (push "/data/data/com.termux/files/usr/bin" exec-path))
+
+(setf use-default-font-for-symbols nil)
+(set-face-attribute
+ 'default nil
+ :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
+ :height (if d/on-droid 170 130))
+(set-face-attribute
+ 'variable-pitch nil
+ :family (if d/on-droid "Inter" "Code D Haki")
+ :height 1.1)
+(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
+
+(set-fontset-font t nil (font-spec :family "Symbols Nerd Font Mono") nil 'prepend)
+(set-fontset-font t nil (font-spec :family "Noto Color Emoji") nil 'prepend)
+(set-fontset-font "fontset-default" nil "Symbols Nerd Font Mono" nil 'prepend)
+
+(global-font-lock-mode 1)
 
 (provide 'early-init)
 ;;; early-init.el ends here

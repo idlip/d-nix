@@ -371,35 +371,14 @@
     };
   }
   {
-    programs = {
-      niri.enable = true;
-      };
-  }
-  {
-    programs.hyprlock.enable = true; # for pam auth config
-  }
-  {
     programs.mango.enable = true;
   }
   {
-    # smithay's libdisplay-info-sys 0.3.0 requires libdisplay-info < 0.4.0 (0.4 broke
-    # the C ABI). Patch pkgs.libdisplay-info just for ewm-core's own build via
-    # nix/default.nix's `pkgs` param, so libinput/mango/etc keep 0.4, no cascade rebuild.
-    programs.ewm =
-      let
-        ewmEmacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
-        ewmPackagePatched = pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-          pkgs = pkgs // { libdisplay-info = pkgs.libdisplay-info_0_3; };
-          withScreencastSupport = true;
-          emacsPackage = ewmEmacsPackage.emacs or ewmEmacsPackage;
-        };
-      in {
+    programs.ewm = {
         enable = true;
         extraEmacsArgs = "";
-        emacsPackage = ewmEmacsPackage;
-        withSkia = true; # inert here since emacsPackage set explicitly above, kept for intent
-        package = ewmPackagePatched;
-        ewmPackage = ewmPackagePatched;
+        emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
+        withSkia = true; # pwayl >> pgtk
       };
   }
   {

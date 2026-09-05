@@ -101,11 +101,11 @@ Emacs configuration is crafted slowly by learning from all users in community. E
       };
 
       dns-block = {
-        url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/ultimate-compressed.txt";
+        url = "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/refs/heads/main/hosts/ultimate-compressed.txt";
         flake = false;
       };
       dns-tif = {
-        url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/tif-compressed.txt";
+        url = "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/refs/heads/main/hosts/tif-compressed.txt";
         flake = false;
       };
       dns-bpc = {
@@ -827,7 +827,9 @@ Pipewire setup, just these lines enough to make sane default for it
     }
   #+end_src
 
-** niri
+** Window Managers
+
+*** COMMENT niri
 - A scrolling window manager with new workflow.
 
 #+begin_src nix
@@ -843,7 +845,6 @@ Pipewire setup, just these lines enough to make sane default for it
     programs.hyprlock.enable = true; # for pam auth config
   }
 #+end_src
-
 
 *** COMMENT kde plasma
 
@@ -903,24 +904,11 @@ Pipewire setup, just these lines enough to make sane default for it
 *** Emacs Wayland compositor - ewm
 #+begin_src nix
   {
-    # smithay's libdisplay-info-sys 0.3.0 requires libdisplay-info < 0.4.0 (0.4 broke
-    # the C ABI). Patch pkgs.libdisplay-info just for ewm-core's own build via
-    # nix/default.nix's `pkgs` param, so libinput/mango/etc keep 0.4, no cascade rebuild.
-    programs.ewm =
-      let
-        ewmEmacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
-        ewmPackagePatched = pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-          pkgs = pkgs // { libdisplay-info = pkgs.libdisplay-info_0_3; };
-          withScreencastSupport = true;
-          emacsPackage = ewmEmacsPackage.emacs or ewmEmacsPackage;
-        };
-      in {
+    programs.ewm = {
         enable = true;
         extraEmacsArgs = "";
-        emacsPackage = ewmEmacsPackage;
-        withSkia = true; # inert here since emacsPackage set explicitly above, kept for intent
-        package = ewmPackagePatched;
-        ewmPackage = ewmPackagePatched;
+        emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
+        withSkia = true; # pwayl >> pgtk
       };
   }
 #+end_src
@@ -1185,21 +1173,6 @@ Pipewire setup, just these lines enough to make sane default for it
           };
         };
 
-        # portal = {
-        #   enable = true;
-        #   extraPortals = [
-    	  #       pkgs.xdg-desktop-portal-gnome
-    	  #       pkgs.xdg-desktop-portal-gtk
-    	  #   ];
-        #   # config = {
-        #   #   ewm = {
-        #   #     default = "gnome;gtk";
-        #   #     "org.freedesktop.impl.portal.Access" = "gtk";
-        #   #     "org.freedesktop.impl.portal.Notification" = "gtk";
-        #   #     "org.freedesktop.impl.portal.Secret" = "gnome-keyring";
-        #   #   };
-        #   # };
-        # };
       };
       xdg.dataFile."applications/d-stuff.desktop".text = ''
         <<conf-dstuff>>
@@ -1312,9 +1285,6 @@ Pipewire setup, just these lines enough to make sane default for it
           mouse = {
             hide-when-typing = "yes";
           };
-          colors = {
-            alpha = lib.mkForce "0.9";
-          };
         };
       };
     }
@@ -1338,68 +1308,74 @@ Pipewire setup, just these lines enough to make sane default for it
   If needed helix, try this config: [[https://gist.github.com/seungjin/fed3ed19da5366e10fef496132e9e680][toml]]
 
   #+begin_src nix
-    	{
-    	  programs.emacs = {
-    	    # emacs31-pwayl from ewm's own overlay (nix/emacs.nix): emacs-git (master)
-    	    # base + pwayl/skia, no GTK/pgtk/X. See core.nix nixpkgs.overlays.
-    	    enable = true;
-    	    package = pkgs.emacs31-pwayl;
-    	    extraPackages = (epkgs: (with epkgs; [
-    	      treesit-grammars.with-all-grammars
-    	      vundo undo-fu-session
-    	      rainbow-delimiters colorful-mode
-    	      vertico orderless marginalia corfu cape
-    	      consult embark olivetti
-    	      # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
-    	      embark-consult consult-eglot nix-ts-mode nix-mode
-    	      magit nov devdocs-browser reformatter
-    	      tempel eglot-tempel notmuch ol-notmuch
-    	      jinx envrc ultra-scroll
-    	      # aria2 transmission
-    	      # ess
-    	      # webfeeder engrave-faces
-    	      # toc-org
-    	      org-ql ox-hugo markdown-mode typst-ts-mode
-    	      flycheck consult-flycheck flycheck-eglot org-re-reveal
-    	      flycheck-vale ghostel elfeed ox-typst
-    	      verb forge melpaPackages.mastodon melpaPackages.telega
-    	      osConfig.programs.ewm.ewmPackage
-    	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-    	      #   withScreencastSupport = true;
-    	      #   emacsPackage = skiaEmacs;
-    	      # })
-    	      # # dslide
-    	
-    	      (melpaBuild {
-    	        pname = "combobulate";
-    	        version = "20250621";
-    	        src = pkgs.fetchFromGitHub {
-    	          owner = "mickeynp";
-    	          repo = "combobulate";
-    	          rev = "17c71802eed2df1a6b25199784806da6763fb90c";
-    	          hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
-    	        };
-    	      })
-    	
-    	      (melpaBuild {
-    	        pname = "org-super-links";
-    	        version = "20250621";
-    	        src = pkgs.fetchFromGitHub {
-    	          owner = "toshism";
-    	          repo = "org-super-links";
-    	          rev = "ce04bd04b20c498f6deb6338aff142f312144e3b";
-    	          hash = "sha256-9SGb+imKyi6J+mpBtkheOLAIpmd0E55i0BOGBT617gE=";
-    	        };
-    	      })
-    	
-    	    ]));
-    	  };
-    	
-    	  xdg.configFile."emacs/init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/init.el";
-    	
-    	  xdg.configFile."emacs/early-init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/early-init.el";
-    	
-    	}
+    {
+      programs.emacs = {
+        enable = true;
+        package = pkgs.emacs31-pwayl;
+        extraPackages = (epkgs: (with epkgs; [
+          treesit-grammars.with-all-grammars
+          vundo undo-fu-session
+          rainbow-delimiters colorful-mode
+          vertico orderless marginalia corfu cape
+          consult embark olivetti
+          # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
+          embark-consult consult-eglot nix-ts-mode nix-mode
+          magit nov devdocs-browser reformatter
+          tempel eglot-tempel notmuch ol-notmuch
+          jinx envrc ultra-scroll
+          # aria2 transmission
+          # ess
+          # webfeeder engrave-faces
+          # toc-org
+          org-ql typst-ts-mode
+          flycheck consult-flycheck flycheck-eglot org-re-reveal
+          flycheck-vale elfeed ox-typst
+          verb forge melpaPackages.mastodon melpaPackages.telega
+          osConfig.programs.ewm.ewmPackage
+          # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
+          #   withScreencastSupport = true;
+          #   emacsPackage = skiaEmacs;
+          # })
+          # # dslide
+
+          (melpaBuild {
+            pname = "combobulate";
+            version = "20250621";
+            src = pkgs.fetchFromGitHub {
+              owner = "mickeynp";
+              repo = "combobulate";
+              rev = "17c71802eed2df1a6b25199784806da6763fb90c";
+              hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
+            };
+          })
+          (melpaBuild {
+    	      pname = "rio";
+    	      version = "20260903";
+    	      src = pkgs.fetchgit {
+              url = "https://codeberg.org/ezemtsov/el-rio.git";
+              rev = "refs/heads/master";
+              hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
+    	      };
+    	    })
+          (melpaBuild {
+            pname = "org-super-links";
+            version = "20250621";
+            src = pkgs.fetchFromGitHub {
+              owner = "toshism";
+              repo = "org-super-links";
+              rev = "ce04bd04b20c498f6deb6338aff142f312144e3b";
+              hash = "sha256-9SGb+imKyi6J+mpBtkheOLAIpmd0E55i0BOGBT617gE=";
+            };
+          })
+
+        ]));
+      };
+
+      xdg.configFile."emacs/init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/init.el";
+
+      xdg.configFile."emacs/early-init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/early-init.el";
+
+    }
   #+end_src
 
 
@@ -2261,8 +2237,8 @@ Pipewire setup, just these lines enough to make sane default for it
       { domain: 'twitter.com', action: 'redirect', to: 'https://nitter.net$1' },
       { domain: 'medium.com', action: 'redirect', to: 'https://scribe.rip$1' },
       // { domain: 'youtube.com', action: 'redirect', to: 'https://yewtu.be$1' },
-      // { domain: 'youtube.com', action: 'block' },
-      // { domain: 'youtube.com', action: 'block', paths: ['/shorts/'] },
+      { domain: 'youtube.com', action: 'block' },
+      { domain: 'youtube.com', action: 'block', paths: ['/shorts/'] },
   ];
 
   const _RULES_VER = String(Date.now());
@@ -3388,50 +3364,97 @@ Pipewire setup, just these lines enough to make sane default for it
   {
     programs.swayimg = {
       enable = true;
-      settings = {
-        viewer = {
-          window = "#00000000";
-          scale = "fit";
-        };
-          "keys.viewer" = {
-            "F1" = "help";
-            "Ctrl+h" = "help";
-            "Ctrl+a" = "first_file";
-            "Ctrl+e" = "last_file";
-            "p" = "prev_file";
-            "n" = "next_file";
-            "Space" = "next_file";
-            "Shift+d" = "prev_dir";
-            "d" = "next_dir";
-            "Shift+o" = "prev_frame";
-            "o" = "next_frame";
-            "c" = "skip_file";
-            "F5" = "slideshow";
-            "s" = "animation";
-            "f" = "fullscreen";
-            "Return" = "mode";
-            "h" = "step_left 10";
-            "l" = "step_right 10";
-            "k" = "step_up 10";
-            "j" = "step_down 10";
-            "Equal" = "zoom +10";
-            "Plus" = "zoom +10";
-            "Minus" = "zoom -10";
-            "Shift+w" = "zoom width";
-            "Shift+h" = "zoom height";
-            "bracketleft" = "rotate_left";
-            "bracketright" = "rotate_right";
-            "r" = "rotate_right";
-            "Shift+r" = "rotate_left";
-            "Shift+Delete" = "exec rm -f '%' && echo 'File removed: %'; skip_file";
-            "m" = "flip_vertical";
-            "Shift+m" = "flip_horizontal";
-            "q" = "exit";
-          };
-      };
     };
   }
 
+#+end_src
+
+**** swayimg lua script config
+
+#+begin_src lua :noweb-ref swayimg :tangle ~/.config/swayimg/init.lua
+  -- transparent window, always fit image to window
+  swayimg.viewer.set_window_background(0x00000000)
+  swayimg.viewer.default_scale = "fit"
+
+  local function step(dx, dy)
+    local p = swayimg.viewer.get_position()
+    swayimg.viewer.set_abs_position(p.x + dx, p.y + dy)
+  end
+
+  -- next/prev image: n/p and Space/Backspace (Emacs view-mode convention)
+  swayimg.viewer.on_key("n", function() swayimg.viewer.open("next") end)
+  swayimg.viewer.on_key("p", function() swayimg.viewer.open("prev") end)
+  swayimg.viewer.on_key("Space", function() swayimg.viewer.open("next") end)
+  swayimg.viewer.on_key("BackSpace", function() swayimg.viewer.open("prev") end)
+
+  -- first/last: Ctrl-a / Ctrl-e (Emacs beginning/end-of-line)
+  swayimg.viewer.on_key("Ctrl-a", function() swayimg.viewer.open("first") end)
+  swayimg.viewer.on_key("Ctrl-e", function() swayimg.viewer.open("last") end)
+
+  -- next/prev directory: Alt-n / Alt-p
+  swayimg.viewer.on_key("Alt-n", function() swayimg.viewer.open("next_dir") end)
+  swayimg.viewer.on_key("Alt-p", function() swayimg.viewer.open("prev_dir") end)
+
+  -- pan
+  swayimg.viewer.on_key("Left", function() step(10, 0) end)
+  swayimg.viewer.on_key("Right", function() step(-10, 0) end)
+  swayimg.viewer.on_key("Up", function() step(0, 10) end)
+  swayimg.viewer.on_key("Down", function() step(0, -10) end)
+
+  -- animation frame step
+  swayimg.viewer.on_key("o", function() swayimg.viewer.frame = swayimg.viewer.frame + 1 end)
+  swayimg.viewer.on_key("Shift-o", function() swayimg.viewer.frame = swayimg.viewer.frame - 1 end)
+  swayimg.viewer.on_key("s", function() swayimg.viewer.animation = not swayimg.viewer.animation end)
+
+  swayimg.viewer.on_key("F5", function() swayimg.mode = "slideshow" end)
+  swayimg.viewer.on_key("f", function() swayimg.fullscreen = not swayimg.fullscreen end)
+  swayimg.viewer.on_key("Return", function()
+    swayimg.mode = (swayimg.mode == "gallery") and "viewer" or "gallery"
+  end)
+
+  -- zoom
+  swayimg.viewer.on_key("Equal", function() swayimg.viewer.scale = swayimg.viewer.scale + 0.1 end)
+  swayimg.viewer.on_key("Plus", function() swayimg.viewer.scale = swayimg.viewer.scale + 0.1 end)
+  swayimg.viewer.on_key("Minus", function() swayimg.viewer.scale = swayimg.viewer.scale - 0.1 end)
+  swayimg.viewer.on_key("Shift-w", function() swayimg.viewer.set_fix_scale("width") end)
+  swayimg.viewer.on_key("Shift-h", function() swayimg.viewer.set_fix_scale("height") end)
+
+  -- rotate / flip
+  swayimg.viewer.on_key("r", function() swayimg.viewer.rotate(90) end)
+  swayimg.viewer.on_key("Shift-r", function() swayimg.viewer.rotate(270) end)
+  swayimg.viewer.on_key("bracketright", function() swayimg.viewer.rotate(90) end)
+  swayimg.viewer.on_key("bracketleft", function() swayimg.viewer.rotate(270) end)
+  swayimg.viewer.on_key("m", function() swayimg.viewer.flip_vertical() end)
+  swayimg.viewer.on_key("Shift-m", function() swayimg.viewer.flip_horizontal() end)
+
+  -- drop current image from list without touching disk, then move on
+  swayimg.viewer.on_key("c", function()
+    local image = swayimg.viewer.get_image()
+    swayimg.viewer.open("next")
+    swayimg.imagelist.remove(image.path)
+  end)
+
+  -- delete file from disk, then move on
+  swayimg.viewer.on_key("Shift-Delete", function()
+    local image = swayimg.viewer.get_image()
+    swayimg.viewer.open("next")
+    os.remove(image.path)
+    swayimg.imagelist.remove(image.path)
+  end)
+
+  swayimg.viewer.on_key("g", function() swayimg.viewer.reload() end)
+  swayimg.viewer.on_key("Ctrl-l", function() swayimg.viewer.reset() end)
+  swayimg.viewer.on_key("q", function() swayimg.exit() end)
+
+  -- show/hide text overlay
+  swayimg.viewer.on_key("i", function()
+    swayimg.text.visible = not swayimg.text.visible
+  end)
+
+  -- mark/unmark current image
+  swayimg.viewer.on_key("m", function()
+    swayimg.viewer.mark_image()
+  end)
 #+end_src
 
 ** niri-config
@@ -5006,80 +5029,24 @@ Pipewire setup, just these lines enough to make sane default for it
       home.packages = with pkgs; [
         # screenshot
         grim slurp
-    	libreoffice-fresh
+    	  libreoffice
 
         libnotify libsixel
         brightnessctl
         wtype gtk3
-        swaybg swayimg wlsunset
+        swayimg
         hyprshot gpu-screen-recorder noctalia-shell vicinae
 
         wl-screenrec wl-mirror wlr-randr
         wl-clipboard-rs xwayland-satellite
         mupdf poppler-utils ghostscript # for doc-view
-        uv prettier ruff
+        uv prettier ruff just imagemagick librsvg
 
         pavucontrol pulsemixer playerctl
         transmission_4-gtk
 
         mpc ani-cli
       ];
-    }
-  #+end_src
-
-*** COMMENT hypridle
-- Idle manager made for/with hyprland
-- [2026-04-09 Thu] As on update, Noctalia has idle manager built-in ! Although EWM also has primitive one.
-
-  #+begin_src nix 
-    {
-      services.hypridle = let
-        hyprlock = lib.getExe pkgs.hyprlock;
-    	noctalia = lib.getExe pkgs.noctalia-shell;
-        brightness = lib.getExe pkgs.brightnessctl;
-        niri = lib.getExe pkgs.niri;
-        mmsg = lib.getExe' inputs.mango.packages.x86_64-linux.mango "mmsg";
-        timeout = 200; # base timer to act upon
-        in {
-        enable = true;
-        settings ={
-          general = {
-            lock_cmd = "${noctalia} ipc call lockScreen lock";
-            before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
-          };
-
-          listener = [
-            {
-              timeout = timeout - 50;
-              on-timeout = "${brightness} -s set 5%";
-              on-resume = "${brightness} -r";
-            }
-            {
-              timeout = timeout;
-              on-timeout = "loginctl lock-session";
-            }
-            {
-              timeout = timeout + 10;
-              on-timeout = "${niri} msg action power-off-monitors || ${mmsg} -d disable_monitor";
-              on-resume = "${niri} msg action power-on-monitors || ${mmsg} -d enable_monitor";
-            }
-            {
-              timeout = timeout * 5;
-              on-timeout = "systemctl suspend";
-            }
-          ];
-        };
-      };
-    }
-  #+end_src
-
-*** COMMENT hyprlock
-
-  #+begin_src nix 
-    {
-      programs.hyprlock = {
-        enable = true;
-      };
     }
   #+end_src
 
@@ -5446,96 +5413,9 @@ Pipewire setup, just these lines enough to make sane default for it
     }
   #+end_src
 
-*** Notifications
-**** COMMENT swaync
-#+begin_src nix 
-  {
-    services.swaync = {
-      enable = true;
-      settings = {
-        layer = "overlay";
-
-        # widgets = [ "title" "dnd" "notifications" "mpris" "volume" "backlight" "buttons-grid" ];
-        widgets = [ "buttons-grid" "volume" "mpris" "title" "dnd" "notifications" ];
-
-        widget-config = {
-          title = {
-            text = "Notification Center";
-            clear-all-button = true;
-            button-text = "󰆴";
-          };
-          mpris = {
-            image-size = 80;
-            image-radius = 10;
-          };
-          volume = {
-            label = "󰕾";
-            step = 5;
-          };
-          backlight = {
-            label = "󰃟";
-            step = 5;
-          };
-          buttons-grid = {
-            actions = [
-              {
-                label = "󰖩";
-                command = "d-wifi";
-              }
-              {
-                label = "󰂯";
-                command = "blueman-manager";
-              }
-              {
-                label = "";
-                command = "d-record";
-              }
-              {
-                label = "󰕾";
-                command = "d-ctrl volume toggle";
-                type = "toggle";
-              }
-              {
-                label = "󰍬";
-                command = "d-ctrl mic";
-                type = "toggle";
-              }
-              {
-                label = "󰌾";
-                command = "hyprlock";
-              }
-              {
-                label = "⏻";
-                command = "d-power";
-              }
-            ];
-          };
-        };
-      };
-
-      style = ''
-         @define-color base06 #ffffff;
-      '';
-    };
-  }
-#+end_src
-
-*** COMMENT clipboard
-- To manage clipboard history and watch it.
-
-  #+begin_src nix 
-    {
-      services.cliphist = {
-        enable = true;
-        extraOptions = [
-          "-max-dedupe-search" "10" "-max-items" "1000" "-preview-width" "200"
-        ];
-      };
-    }
-  #+end_src
-
 *** COMMENT games
 - Some games to play
+- Emacs has more games
 
   #+begin_src nix 
   {
@@ -5560,58 +5440,6 @@ Pipewire setup, just these lines enough to make sane default for it
   }
 
 #+end_src
-
-*** Launcher
-**** COMMENT rofi
-- Simple and focused menu launcher by dnkl (foot author)
-
-#+begin_src nix 
-  {
-    programs.rofi = {
-      enable = true;
-  	  plugins = with pkgs; [ rofi-nerdy rofi-calc rofi-emoji ];
-  	  modes = [ "drun" "run" "window" "calc" "nerdy" "emoji" ];
-      extraConfig = {
-        modi = "drun,run,window,combi";
-  	    combi-modes = [ "window" "drun" "run" "nerdy" "emoji" ];
-        show-icons = true;
-        hide-scrollbar = true;
-        display-drun = " Apps ";
-        display-run = "  Run ";
-        display-window = "󰍲   Window ";
-        sidebar-mode = true;
-        drun-show-actions = true;
-      };
-  	  theme = {
-  	    "@import" = "dmenu";
-  	  };
-    };
-  }
-#+end_src
-
-- dmenu rofi config to enhance theme
-
-  #+begin_src conf :noweb-ref rofi-dmenu :tangle ~/.config/rofi/dmenu.rasi
-    ,*{
-        background-color:   transparent;
-    }
-    window {
-    width: 600;
-    border-radius:  12;
-    }
-    listview {columns: 2;}
-    element {
-    padding: 5px 20px;
-    spacing: 16px;
-    }
-    listview {lines: 10;}
-
-    inputbar {children:  [ icon-search, entry ]; padding: 10px 15px; spacing: 10px;}
-
-    icon-search {expand: false; filename: "search"; size: 28px;}
-    entry { placeholder : "Search"; }
-    element-icon { size: 32px; }
-  #+end_src
 
 *** home-pkgs
 - Some programs and packages to be used often. Miscellaneous
@@ -5706,6 +5534,14 @@ Pipewire setup, just these lines enough to make sane default for it
     (set-fringe-mode 10)
   #+end_src
 
++ some security related: https://www.jamescherti.com/emacs-security-settings/
+  #+name: early-init
+  #+begin_src emacs-lisp
+    (setq gnutls-verify-error t)
+    (setq tls-checktrust t)
+    (setq gnutls-min-prime-bits 3072)
+  #+end_src
+
 + Constant variable to check if on Android.
 + Yes, Emacs official App works very well on android. I use it regularly, and this config is compatible with it.
 + In some blocks I use ~if~ and ~unless~ condition for specific choices, for explicit andoid variables.
@@ -5733,6 +5569,34 @@ Pipewire setup, just these lines enough to make sane default for it
       (push "/data/data/com.termux/files/usr/bin" exec-path))
 
   #+end_src
+
+*** set-face
+- Set fonts for emacs.
+ 
+  #+name: early-init
+  #+begin_src emacs-lisp
+    (setf use-default-font-for-symbols nil)
+    (set-face-attribute
+     'default nil
+     :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
+     :height (if d/on-droid 170 130))
+    (set-face-attribute
+     'variable-pitch nil
+     :family (if d/on-droid "Inter" "Code D Haki")
+     :height 1.1)
+    (set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
+
+    (set-fontset-font t nil (font-spec :family "Symbols Nerd Font Mono") nil 'prepend)
+    (set-fontset-font t nil (font-spec :family "Noto Color Emoji") nil 'prepend)
+    (set-fontset-font "fontset-default" nil "Symbols Nerd Font Mono" nil 'prepend)
+  #+end_src
+
+- font-lock
+
+  #+begin_src emacs-lisp
+    (global-font-lock-mode 1)
+  #+end_src
+
 
 + EOF of early-init
 
@@ -6034,6 +5898,9 @@ Pipewire setup, just these lines enough to make sane default for it
      dired-create-destination-dirs 'ask
      dired-create-destination-dirs-on-trailing-dirsep t
      dired-open-extensions '(("png"  . "swayimg") ("pdf" . "sioyek") ("mp4"  . "mpv"))
+     dired-clean-confirm-killing-deleted-buffers nil
+     dired-movement-style 'bounded-files
+     dired-mouse-drag-files t
      )
   #+end_src
 
@@ -6152,7 +6019,7 @@ Pipewire setup, just these lines enough to make sane default for it
        ("C-x C-b" . ibuffer) ("C-x b" . consult-buffer)
        ("C-x 4 b" . consult-buffer-other-window)
        ("C-x r b" . consult-bookmark) ("C-x p b" . consult-project-buffer)
-       ("M-y" . consult-yank-pop) ;; Other custom bindings
+       ;; ("M-y" . consult-yank-pop) ;; Other custom bindings
        ;; M-g bindings (goto-map)
        ("M-g f" . consult-flycheck)
        ("M-g M-g" . consult-goto-line)
@@ -6197,6 +6064,41 @@ Pipewire setup, just these lines enough to make sane default for it
       )
   #+end_src
 
+
+- A custom function to preview and select buffer custom font to view.
+  credits: [[https://redlib.catsarch.com/r/emacs/comments/1w31p3u/what_it_feels_like_to_use_emacs_these_days/][reddit post]], [[https://news.ycombinator.com/item?id=49505107][hacker news]]
+
+  #+begin_src emacs-lisp
+    (defun d/consult-buffer-font (&optional buffer)
+      "Pick a font family for BUFFER (default current buffer), with live preview."
+      (interactive)
+      (let* ((buf (or buffer (current-buffer)))
+             (orig-face (buffer-local-value 'buffer-face-mode-face buf))
+             (orig-mode (buffer-local-value 'buffer-face-mode buf))
+             (selected
+              (consult--read
+               (font-family-list)
+               :prompt (format "Font for %s: " (buffer-name buf))
+               :require-match t
+               :sort t
+               :preview-key 'any
+               :default (plist-get orig-face :family)
+               :state (lambda (action cand)
+                        (when (buffer-live-p buf)
+                          (with-current-buffer buf
+                            (pcase action
+                              ('preview
+                               (if cand
+                                   (progn
+                                     (setq buffer-face-mode-face (list :family cand))
+                                     (buffer-face-mode 1))
+                                 (setq buffer-face-mode-face orig-face)
+                                 (buffer-face-mode (if orig-mode 1 -1)))))))))))
+        (when selected
+          (with-current-buffer buf
+            (setq buffer-face-mode-face (list :family selected))
+            (buffer-face-mode 1)))))
+  #+end_src
 
 **** Orderless
 + nice way of filtering results and candidates.
@@ -6579,15 +6481,10 @@ Pipewire setup, just these lines enough to make sane default for it
    q)
 
   (blog-idea
-   (p "Idea title") n
-   ":PROPERTIES:" n
-   ":DATE: " (format-time-string "[%Y-%m-%d %a %H:%M]") n
-   ":SOURCE: " p n
-   ":END:" n
-   q)
+   "- [ ] " (format-time-string "[%Y-%m-%d %a] ") p  n)
 
-  (blog-task
-   "[ ] " p " " (format-time-string "[%Y-%m-%d %a]") n)
+  (blog-resource
+   "- [ ] " (format-time-string "[%Y-%m-%d %a] ") p  n)
 #+end_src
 
 - Additional templates based on context
@@ -6693,7 +6590,7 @@ Pipewire setup, just these lines enough to make sane default for it
 
 ****** markdown-templates
   #+begin_src emacs-lisp
-    markdown-mode
+    markdown-mode markdown-ts-mode
 
     (gitcollapse "## " (p "Heading") n n "<details>" n n
            "<summary>" (p "Sub Heading")  "</summary>" n n
@@ -6945,10 +6842,13 @@ To manage windows states
 #+end_src
 
 **** pixel scroll - ultra scroll
+
+- Nice article on this: https://www.jamescherti.com/emacs-scrolling-better-performance-usability/
+  
   #+begin_src emacs-lisp
     (setopt
      scroll-step 3
-     scroll-margin 0
+     scroll-margin 3
      mouse-wheel-progressive-speed nil
      mouse-wheel-scroll-amount '(1 ((control) . 1)  ((shift) . 2) ((meta) . 3))
      scroll-conservatively 101
@@ -6957,9 +6857,11 @@ To manage windows states
 
     ;; (pixel-scroll-precision-mode 1)
 
-    ;; (bind-keys ("C-v" . View-scroll-half-page-forward) ("M-v" . View-scroll-half-page-backward))
-    ;; (bind-keys ("C-v" . pixel-scroll-interpolate-down) ("M-v" . pixel-scroll-interpolate-up))
+    ;; (bind-keys ("C-v" . (lambda () (interactive) (ultra-scroll-down 200)))
+               ;; ("M-v" . (lambda () (interactive) (ultra-scroll-up 200))))
     (if d/on-foss (ultra-scroll-mode 1))
+
+    (setq fast-but-imprecise-scrolling t)
   #+end_src
 
 **** repeat-mode
@@ -7026,6 +6928,7 @@ To manage windows states
   #+begin_src emacs-lisp
     (use-package envrc :defer 2
       :config (envrc-global-mode 1)
+      (setopt envrc-async t)
       (advice-add 'org-babel-eval :around #'envrc-propagate-environment))
   #+end_src
 
@@ -7095,43 +6998,31 @@ to get bash alias to eshell way
   alias ytmp3 yt-dlp -x --continue --add-metadata --embed-thumbnail --audio-format mp3 --audio-quality 0 --metadata-from-title = '%(artist)s - %(title)s' --prefer-ffmpeg -o '%(title)s.%(ext)s'  $*
 #+end_src
 
-**** Ghostel
-- Why not have ghostty in emacs
+**** Rio terminal
+- Rust terminal with emacs module in simple terms
 
   #+begin_src emacs-lisp
-    (use-package ghostel
-      :bind (("C-x m" . ghostel)
-             ("C-x p c" . ghostel-compile)
-             :map ghostel-semi-char-mode-map
-             ("C-s"  . consult-line)
-             ;; ("M-<backspace>" . ghostel-backward-kill-word)
-             ;; ;; I'm used to go up/down the shell history with M-n/p from eshell
-             ;; ;; Simulate this behavior in ghostel by sending C-p and C-n
-             ("M-p" . (lambda () (interactive) (ghostel-send-key "p" "ctrl")))
-             ("M-n" . (lambda () (interactive) (ghostel-send-key "n" "ctrl")))
-             :map project-prefix-map
-             ("m" . ghostel-project)
-             ("M" . ghostel-project-list-buffers))
+    (use-package rio :unless d/on-droid
+      :bind (:map project-prefix-map
+                  ("m" . project-rio))
       :config
-      (defun ghostel-send-C-k-and-kill ()
-        "Send `C-k' to ghostel.
-    Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
+      (defun rio-yank (&optional arg)
+        "Paste the current kill into the terminal.
+    With a prefix argument, choose from the kill ring."
+        (interactive "P")
+        (and rio--surface
+             (rio--paste rio--surface
+                         (if arg
+                             (read-from-kill-ring "Yank from kill-ring: ")
+                           (current-kill 0)))))
+
+      (defun project-rio ()
+        "start a rio terminal for project"
         (interactive)
-        (kill-ring-save (point) (line-end-position))
-        (ghostel-send-key "k" "ctrl"))
-
-      (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
-      (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t)
-      (add-to-list 'ghostel-eval-cmds '("magit-status-setup-buffer" magit-status-setup-buffer)))
-
-    (use-package ghostel-eshell
-      :hook (eshell-load . ghostel-eshell-visual-command-mode))
-
-    (use-package ghostel-compile
-      :hook (after-init . ghostel-compile-global-mode))
-
-    (use-package ghostel-comint
-      :hook (after-init . ghostel-comint-global-mode))
+        (let* ((default-directory (project-root (project-current t)))
+               (rio-buffer-name (project-prefixed-buffer-name "rio")))
+          (rio current-prefix-arg)))
+      )
   #+end_src
 
 **** Tramp
@@ -7233,7 +7124,10 @@ to get bash alias to eshell way
       :custom
       (eglot-autoshutdown t)
       (eglot-events-buffer-size 0)
-
+      (eglot-sync-connect nil) (eglot-report-progress nil)
+      (eglot-events-buffer-config '(:size 0 :format short))  
+      (eglot-max-file-watches 5000)
+      
       :config
       (fset #'jsonrpc--log-event #'ignore)
       (add-to-list 'eglot-server-programs '(nix-mode . ("nixd")))
@@ -7653,9 +7547,11 @@ to get bash alias to eshell way
     (if d/reading-mode
         (progn
           (mode-line-invisible-mode 1) (hl-line-mode -1) (blink-cursor-mode -1)
+          (setq-local line-spacing '(0.5 . 0.5))
           (setq-local cursor-type 'bar))
       (progn
         (mode-line-invisible-mode -1) (hl-line-mode 1)
+        (setq-local line-spacing nil)
         (setq-local cursor-type t))
       ))
 #+end_src
@@ -7883,6 +7779,10 @@ Some best resources to refer (only for patience people):
       :bind
       (:map gnus-server-mode-map
             ("q" . quit-window)))
+
+    (use-package nnflux :unless d/on-droid
+      :load-path "~/projects/nnflux/" :after gnus
+      )
   #+end_src
 
 **** notmuch
@@ -7934,13 +7834,24 @@ Some best resources to refer (only for patience people):
       (notmuch-message-headers-visible t))
   #+end_src
 
-*** RSS feed Reader
+*** RSS elfeed Reader
 - Back to elfeed for offline storage, and minad took over to maintain!!
+
+- for miniflux i found miniflux.el to be better than elfeed-protocol
+
+- Also I'm developing an [[https://github.com/idlip/nnflux][gnus backend for miniflux]] based on same one.
 
   #+begin_src emacs-lisp
     (use-package elfeed :unless d/on-droid
-      :custom
-      (elfeed-feeds '(("https://planet.emacslife.com/atom.xml" emacs))))
+      ;; :custom
+      ;; (elfeed-feeds '(("https://planet.emacslife.com/atom.xml" emacs)))
+      )
+
+    (use-package miniflux :unless d/on-droid
+      :vc "https://github.com/bladrome/miniflux.el"
+      :config
+      (setq miniflux-server "https://reader.fossunited.org")
+      (setq miniflux-token ""))
   #+end_src
 
 *** Web
@@ -8076,27 +7987,6 @@ Some best resources to refer (only for patience people):
         (mpc-select-toggle)
         (next-line)
         ))
-  #+end_src
-
-*** set-face
-- Set fonts for emacs.
- 
-  #+begin_src emacs-lisp
-    (set-face-attribute
-     'default nil
-     :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
-     :height (if d/on-droid 170 130))
-    (set-face-attribute
-     'variable-pitch nil
-     :family (if d/on-droid "Inter" "Code D Haki")
-     :height 1.1)
-    (set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
-  #+end_src
-
-- font-lock
-
-  #+begin_src emacs-lisp
-    (global-font-lock-mode 1)
   #+end_src
 
 *** COMMENT Nerd Icons
@@ -8279,7 +8169,7 @@ Some best resources to refer (only for patience people):
 
   #+begin_src emacs-lisp
     (use-package olivetti :defer t :custom (olivetti-body-width 100)
-      :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode nov-mode markdown-mode eww-mode))
+      :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode nov-mode markdown-ts-mode eww-mode))
     ;; (add-hook 'olivetti-mode-hook #'variable-pitch-mode)
   #+end_src
 
@@ -8486,7 +8376,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                                                                     "~/d-git/d-site/content/posts/")))
           "blog-post%?" :jump-to-captured t :empty-lines-after 1)
          ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-         ("bp" "Blog Task"         plain (file+headline "~/d-git/d-site/README.org" "Tasks") "blog-task%?")
+         ("bp" "Blog Resource"         plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
          ("fw" "FOSS Engineering")
          ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
          ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
@@ -8654,12 +8544,16 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
     (appt-activate))
 
   (use-package notifications :ensure nil :config
-    (defun appt-org-notify (remaining new-time msg)
-      (let ((notif (if d/on-droid 'android-notifications-notify 'notifications-notify)))
-        (funcall notif
-                 :body (format "In %s minutes" remaining)
-                 :title msg :timeout 0
-                 :urgency 'critical))))
+    (defun appt-org-notify (remaining _new-time msg)
+      (let ((notif (if d/on-droid
+                       #'android-notifications-notify
+                     #'notifications-notify)))
+        (dolist (m (if (listp msg) msg (list msg)))
+          (funcall notif
+                   :body (format "In %s minutes" remaining)
+                   :title (substring-no-properties m)
+                   :timeout 0
+                   :urgency 'critical)))))
 #+end_src
 
 **** org-export
@@ -8713,10 +8607,11 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
 **** Markdown
   #+begin_src emacs-lisp
-    (use-package markdown-mode :defer t
-      :mode "\\.md\\'" "\\.Rmd\\'"
-      :hook (markdown-ts-mode . markdown-mode)
-      :custom (markdown-fontify-code-blocks-natively t))
+    (use-package markdown-ts-mode
+      :ensure nil
+      :mode ("\\.md\\'" "\\.mdx\\'" "\\.markdown\\'")
+      :config
+      (require 'markdown-ts-mode-x))
   #+end_src
 
 **** ox-typst
@@ -8828,7 +8723,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
          ("<Print>" :fullscreen))
        ) ;; (ewm--send-intercept-keys)
       (ewm-input-config ;; (ewm--send-input-config)
-       '((touchpad :natural-scroll t :tap t :dwt t :accel-speed 0.5)
+       '((touchpad :natural-scroll t :tap t :dwt nil :accel-speed 0.5)
          (mouse :accel-profile "flat" :accel-speed 0.6)
           (keyboard :repeat-delay 500 :repeat-rate 100
                     :xkb-layouts "us" :xkb-options "ctrl:nocaps")
@@ -8978,8 +8873,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
   (defvar ewm-link-handlers
     `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
-      ("GlideFox Private window"           . "glide-browser --private-window")
-      ("GlideFox Normal Window"            . "glide-browser")
+      ("GlideFox Private window"           . "glide --private-window")
+      ("GlideFox Normal Window"            . "glide")
       ("Open via Brave"                    . "brave")
       ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
       ("Open via Chromium"                 . "chromium")
@@ -9109,7 +9004,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                       (buffer-string))
                   (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                     (match-string 0 selected)))))
-      (when url (if return url (shell-command (format "wtype %s" url))))))
+      (when url (if return url (insert url)))))
 #+end_src
 
 - Show firefox history in emacs to complete and insert (why not)

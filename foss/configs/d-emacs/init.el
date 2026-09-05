@@ -213,6 +213,9 @@ The DWIM behaviour of this command is as follows:
  dired-create-destination-dirs 'ask
  dired-create-destination-dirs-on-trailing-dirsep t
  dired-open-extensions '(("png"  . "swayimg") ("pdf" . "sioyek") ("mp4"  . "mpv"))
+ dired-clean-confirm-killing-deleted-buffers nil
+ dired-movement-style 'bounded-files
+ dired-mouse-drag-files t
  )
 
 (setopt wdired-allow-to-change-permissions t
@@ -256,7 +259,7 @@ The DWIM behaviour of this command is as follows:
    ("C-x C-b" . ibuffer) ("C-x b" . consult-buffer)
    ("C-x 4 b" . consult-buffer-other-window)
    ("C-x r b" . consult-bookmark) ("C-x p b" . consult-project-buffer)
-   ("M-y" . consult-yank-pop) ;; Other custom bindings
+   ;; ("M-y" . consult-yank-pop) ;; Other custom bindings
    ;; M-g bindings (goto-map)
    ("M-g f" . consult-flycheck)
    ("M-g M-g" . consult-goto-line)
@@ -299,6 +302,36 @@ The DWIM behaviour of this command is as follows:
   :config
   (delq 'consult-source-recent-file consult-buffer-sources)
   )
+
+(defun d/consult-buffer-font (&optional buffer)
+  "Pick a font family for BUFFER (default current buffer), with live preview."
+  (interactive)
+  (let* ((buf (or buffer (current-buffer)))
+         (orig-face (buffer-local-value 'buffer-face-mode-face buf))
+         (orig-mode (buffer-local-value 'buffer-face-mode buf))
+         (selected
+          (consult--read
+           (font-family-list)
+           :prompt (format "Font for %s: " (buffer-name buf))
+           :require-match t
+           :sort t
+           :preview-key 'any
+           :default (plist-get orig-face :family)
+           :state (lambda (action cand)
+                    (when (buffer-live-p buf)
+                      (with-current-buffer buf
+                        (pcase action
+                          ('preview
+                           (if cand
+                               (progn
+                                 (setq buffer-face-mode-face (list :family cand))
+                                 (buffer-face-mode 1))
+                             (setq buffer-face-mode-face orig-face)
+                             (buffer-face-mode (if orig-mode 1 -1)))))))))))
+    (when selected
+      (with-current-buffer buf
+        (setq buffer-face-mode-face (list :family selected))
+        (buffer-face-mode 1)))))
 
 (setopt completion-styles '(orderless basic)
         completion-category-overrides '((file (styles basic partial-completion)))
@@ -397,7 +430,7 @@ The DWIM behaviour of this command is as follows:
 
 (setopt
  scroll-step 3
- scroll-margin 0
+ scroll-margin 3
  mouse-wheel-progressive-speed nil
  mouse-wheel-scroll-amount '(1 ((control) . 1)  ((shift) . 2) ((meta) . 3))
  scroll-conservatively 101
@@ -406,9 +439,11 @@ The DWIM behaviour of this command is as follows:
 
 ;; (pixel-scroll-precision-mode 1)
 
-;; (bind-keys ("C-v" . View-scroll-half-page-forward) ("M-v" . View-scroll-half-page-backward))
-;; (bind-keys ("C-v" . pixel-scroll-interpolate-down) ("M-v" . pixel-scroll-interpolate-up))
+;; (bind-keys ("C-v" . (lambda () (interactive) (ultra-scroll-down 200)))
+           ;; ("M-v" . (lambda () (interactive) (ultra-scroll-up 200))))
 (if d/on-foss (ultra-scroll-mode 1))
+
+(setq fast-but-imprecise-scrolling t)
 
 (setq repeat-exit-timeout 2) (put 'other-window 'repeat-map nil)
 (repeat-mode 1)
@@ -445,6 +480,7 @@ The DWIM behaviour of this command is as follows:
 
 (use-package envrc :defer 2
   :config (envrc-global-mode 1)
+  (setopt envrc-async t)
   (advice-add 'org-babel-eval :around #'envrc-propagate-environment))
 
 (use-package esh-mode :ensure nil
@@ -462,39 +498,27 @@ The DWIM behaviour of this command is as follows:
   :custom
   (eshell-buffer-maximum-lines 10000) (eshell-history-size 10000))
 
-(use-package ghostel
-  :bind (("C-x m" . ghostel)
-         ("C-x p c" . ghostel-compile)
-         :map ghostel-semi-char-mode-map
-         ("C-s"  . consult-line)
-         ;; ("M-<backspace>" . ghostel-backward-kill-word)
-         ;; ;; I'm used to go up/down the shell history with M-n/p from eshell
-         ;; ;; Simulate this behavior in ghostel by sending C-p and C-n
-         ("M-p" . (lambda () (interactive) (ghostel-send-key "p" "ctrl")))
-         ("M-n" . (lambda () (interactive) (ghostel-send-key "n" "ctrl")))
-         :map project-prefix-map
-         ("m" . ghostel-project)
-         ("M" . ghostel-project-list-buffers))
+(use-package rio :unless d/on-droid
+  :bind (:map project-prefix-map
+              ("m" . project-rio))
   :config
-  (defun ghostel-send-C-k-and-kill ()
-    "Send `C-k' to ghostel.
-Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
+  (defun rio-yank (&optional arg)
+    "Paste the current kill into the terminal.
+With a prefix argument, choose from the kill ring."
+    (interactive "P")
+    (and rio--surface
+         (rio--paste rio--surface
+                     (if arg
+                         (read-from-kill-ring "Yank from kill-ring: ")
+                       (current-kill 0)))))
+
+  (defun project-rio ()
+    "start a rio terminal for project"
     (interactive)
-    (kill-ring-save (point) (line-end-position))
-    (ghostel-send-key "k" "ctrl"))
-
-  (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
-  (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t)
-  (add-to-list 'ghostel-eval-cmds '("magit-status-setup-buffer" magit-status-setup-buffer)))
-
-(use-package ghostel-eshell
-  :hook (eshell-load . ghostel-eshell-visual-command-mode))
-
-(use-package ghostel-compile
-  :hook (after-init . ghostel-compile-global-mode))
-
-(use-package ghostel-comint
-  :hook (after-init . ghostel-comint-global-mode))
+    (let* ((default-directory (project-root (project-current t)))
+           (rio-buffer-name (project-prefixed-buffer-name "rio")))
+      (rio current-prefix-arg)))
+  )
 
 (setopt
  tramp-use-ssh-controlmaster-options nil  ; use ~/.ssh/config multiplexing
@@ -558,7 +582,10 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   :custom
   (eglot-autoshutdown t)
   (eglot-events-buffer-size 0)
-
+  (eglot-sync-connect nil) (eglot-report-progress nil)
+  (eglot-events-buffer-config '(:size 0 :format short))  
+  (eglot-max-file-watches 5000)
+  
   :config
   (fset #'jsonrpc--log-event #'ignore)
   (add-to-list 'eglot-server-programs '(nix-mode . ("nixd")))
@@ -814,9 +841,11 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   (if d/reading-mode
       (progn
         (mode-line-invisible-mode 1) (hl-line-mode -1) (blink-cursor-mode -1)
+        (setq-local line-spacing '(0.5 . 0.5))
         (setq-local cursor-type 'bar))
     (progn
       (mode-line-invisible-mode -1) (hl-line-mode 1)
+      (setq-local line-spacing nil)
       (setq-local cursor-type t))
     ))
 
@@ -1022,6 +1051,10 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   (:map gnus-server-mode-map
         ("q" . quit-window)))
 
+(use-package nnflux :unless d/on-droid
+  :load-path "~/projects/nnflux/" :after gnus
+  )
+
 (use-package notmuch :unless d/on-droid
   :custom
   (notmuch-show-logo nil) (notmuch-column-control 1.0)
@@ -1067,8 +1100,15 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
   (notmuch-message-headers-visible t))
 
 (use-package elfeed :unless d/on-droid
-  :custom
-  (elfeed-feeds '(("https://planet.emacslife.com/atom.xml" emacs))))
+  ;; :custom
+  ;; (elfeed-feeds '(("https://planet.emacslife.com/atom.xml" emacs)))
+  )
+
+(use-package miniflux :unless d/on-droid
+  :vc "https://github.com/bladrome/miniflux.el"
+  :config
+  (setq miniflux-server "https://reader.fossunited.org")
+  (setq miniflux-token ""))
 
 (use-package url :ensure nil
   :custom (url-privacy-level 'high) ;; reddit/SO does not like it 'paranoid
@@ -1140,18 +1180,6 @@ images."
     (mpc-select-toggle)
     (next-line)
     ))
-
-(set-face-attribute
- 'default nil
- :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
- :height (if d/on-droid 170 130))
-(set-face-attribute
- 'variable-pitch nil
- :family (if d/on-droid "Inter" "Code D Haki")
- :height 1.1)
-(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
-
-(global-font-lock-mode 1)
 
 (use-package modus-themes :ensure nil :demand t
   :init (require-theme 'modus-themes)
@@ -1238,7 +1266,7 @@ images."
    `(mode-line-inactive ((,c :height 0.9 :box (:line-width 5 :color ,bg-mode-line-inactive))))))
 
 (use-package olivetti :defer t :custom (olivetti-body-width 100)
-  :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode nov-mode markdown-mode eww-mode))
+  :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode nov-mode markdown-ts-mode eww-mode))
 ;; (add-hook 'olivetti-mode-hook #'variable-pitch-mode)
 
 (setopt
@@ -1397,7 +1425,7 @@ images."
                                                                 "~/d-git/d-site/content/posts/")))
       "blog-post%?" :jump-to-captured t :empty-lines-after 1)
      ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-     ("bp" "Blog Task"         plain (file+headline "~/d-git/d-site/README.org" "Tasks") "blog-task%?")
+     ("bp" "Blog Resource"         plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
      ("fw" "FOSS Engineering")
      ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
      ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
@@ -1528,12 +1556,16 @@ absolute path. Finally load eglot."
   (appt-activate))
 
 (use-package notifications :ensure nil :config
-  (defun appt-org-notify (remaining new-time msg)
-    (let ((notif (if d/on-droid 'android-notifications-notify 'notifications-notify)))
-      (funcall notif
-               :body (format "In %s minutes" remaining)
-               :title msg :timeout 0
-               :urgency 'critical))))
+  (defun appt-org-notify (remaining _new-time msg)
+    (let ((notif (if d/on-droid
+                     #'android-notifications-notify
+                   #'notifications-notify)))
+      (dolist (m (if (listp msg) msg (list msg)))
+        (funcall notif
+                 :body (format "In %s minutes" remaining)
+                 :title (substring-no-properties m)
+                 :timeout 0
+                 :urgency 'critical)))))
 
 (use-package ox :after org
   :custom (org-export-backends '(org odt md man latex icalendar html ascii)))
@@ -1566,10 +1598,11 @@ absolute path. Finally load eglot."
 
 (use-package calendar :bind ("C-c d d" . calendar))
 
-(use-package markdown-mode :defer t
-  :mode "\\.md\\'" "\\.Rmd\\'"
-  :hook (markdown-ts-mode . markdown-mode)
-  :custom (markdown-fontify-code-blocks-natively t))
+(use-package markdown-ts-mode
+  :ensure nil
+  :mode ("\\.md\\'" "\\.mdx\\'" "\\.markdown\\'")
+  :config
+  (require 'markdown-ts-mode-x))
 
 (use-package ox-typst :unless d/on-droid 
   :vc (:url "https://github.com/jmpunkt/ox-typst")
@@ -1643,7 +1676,7 @@ absolute path. Finally load eglot."
      ("<Print>" :fullscreen))
    ) ;; (ewm--send-intercept-keys)
   (ewm-input-config ;; (ewm--send-input-config)
-   '((touchpad :natural-scroll t :tap t :dwt t :accel-speed 0.5)
+   '((touchpad :natural-scroll t :tap t :dwt nil :accel-speed 0.5)
      (mouse :accel-profile "flat" :accel-speed 0.6)
       (keyboard :repeat-delay 500 :repeat-rate 100
                 :xkb-layouts "us" :xkb-options "ctrl:nocaps")
@@ -1784,8 +1817,8 @@ absolute path. Finally load eglot."
 
 (defvar ewm-link-handlers
   `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
-    ("GlideFox Private window"           . "glide-browser --private-window")
-    ("GlideFox Normal Window"            . "glide-browser")
+    ("GlideFox Private window"           . "glide --private-window")
+    ("GlideFox Normal Window"            . "glide")
     ("Open via Brave"                    . "brave")
     ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
     ("Open via Chromium"                 . "chromium")
@@ -1898,7 +1931,7 @@ no capturing group).  PROMPT defaults to \"Select: \"."
                     (buffer-string))
                 (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                   (match-string 0 selected)))))
-    (when url (if return url (shell-command (format "wtype %s" url))))))
+    (when url (if return url (insert url)))))
 
 (defun d/firefox-history-insert (&optional return)
   "Select a URL from Firefox history. If RETURN is non-nil, return it; else insert."

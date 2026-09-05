@@ -375,7 +375,7 @@ The DWIM behaviour of this command is as follows:
 
 (add-to-list 'display-buffer-alist
              '((or (derived-mode . occur-mode)
-                   (derived-mode . eshell-mode) (derived-mode . eat-mode) (derived-mode . ghostel-mode)
+                   (derived-mode . eshell-mode) (derived-mode . eat-mode)
                    (derived-mode . help-mode)
                    (derived-mode . term-mode) (derived-mode . compilation-mode)
                    (derived-mode . shell-mode) (derived-mode . grep-mode) (derived-mode . shell-command-mode)
@@ -495,6 +495,18 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 
 (use-package ghostel-comint
   :hook (after-init . ghostel-comint-global-mode))
+
+(setopt
+ tramp-use-ssh-controlmaster-options nil  ; use ~/.ssh/config multiplexing
+ tramp-default-method "ssh"
+ remote-file-name-inhibit-cache 60        ; cache remote stat 60s, less round-trips
+ tramp-verbose 1                          ; quiet
+ vc-handled-backends '(Git))
+
+(setq vc-ignore-dir-regexp
+      (format "\\(%s\\)\\|\\(%s\\)"
+              vc-ignore-dir-regexp
+              tramp-file-name-regexp))
 
 (setq comint-pager "cat")
 (setenv "MANPAGER" "cat") ;; or mxp script
@@ -1190,6 +1202,8 @@ images."
   :config
   (load-theme 'modus-vivendi t))
 
+(add-to-list 'custom-theme-load-path (locate-user-emacs-file "themes/"))
+
 (setopt
  mode-line-format
  '("%e"
@@ -1248,8 +1262,9 @@ images."
 
          (:map org-mode-map
                ("C-c l" . org-store-link)
-               ("M-n" . org-shiftdown)
-               ("M-p" . org-shiftup)
+               ("M-n" . org-shiftdown) ("M-p" . org-shiftup)
+               ("C-x C-n" . org-next-item) ("C-x C-p" . org-previous-item)
+               ("M-g M-n" . org-next-item) ("M-g M-p" . org-previous-item)
                ))
 
   :custom
@@ -1308,6 +1323,15 @@ images."
   :custom
   (org-agenda-restore-windows-after-quit t)
   (org-agenda-window-setup 'only-window)
+  (org-agenda-span 1)
+  (org-agenda-start-day "+0d")
+  (org-agenda-current-time-string "← now ───────────────────────────────────────────────")
+  (org-agenda-time-grid '((daily today require-timed) (1100 1500 1800 2100) " :: " "┄┄┄┄┄┄"))
+  (org-agenda-prefix-format
+   '((agenda . "  %?-2i %t ")
+     (todo . " %i %-12:c")
+     (tags . " %i %-12:c")
+     (search . " %i %-12:c")))
 
   (org-agenda-files
    '("~/d-sync/notes/d-brain.org"
@@ -1322,16 +1346,13 @@ images."
       ((agenda "" ((org-agenda-span 1)))))
 
      ;; Pure work view —  during work hours
-     ("f" "FOSS Dashboard"
+     ("d" "Dashboard"
       ((agenda ""
-               ((org-agenda-span 1)
-                (org-agenda-files '("~/d-sync/notes/foss.org"))))
+               ((org-agenda-span 1)))
        (todo "ONGO"
-             ((org-agenda-files '("~/d-sync/notes/foss.org"))
-              (org-agenda-overriding-header "Active Now")))
+             ((org-agenda-overriding-header "Active Now")))
        (todo "TODO"
-             ((org-agenda-files '("~/d-sync/notes/foss.org"))
-              (org-agenda-max-entries 15)
+             ((org-agenda-max-entries 15)
               (org-agenda-overriding-header "Backlog")))))
 
      ;; Sunday ritual
@@ -1364,7 +1385,9 @@ images."
      ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
      ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
      ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-     ("d"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+     ("d" "D Brain")
+     ("dn"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+     ("dj"  "D Brain"           entry (file+olp+datetree "d-brain.org") "daily-journal%?"   :empty-lines 1)
      ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
      ("b"  "Blog")
      ("bb" "Blog Post"         plain (file ,(lambda ()
@@ -1445,81 +1468,30 @@ absolute path. Finally load eglot."
 
 (use-package org-super-agenda :after org
   :hook (org-agenda-mode . org-super-agenda-mode)
+  (org-agenda-mode . olivetti-mode)
   :custom
   (org-super-agenda-hide-empty-groups t)
-  (org-super-agenda-header-separator
-   (concat (make-string 120 ?─) "\n\n"))
   (org-agenda-block-separator ?─)
 
   (org-super-agenda-groups
-   '(
-     ;; Face the truth first — overdue items never hide
-     (:name "🔥 Overdue"
-            :and (:scheduled past :todo ("TODO" "ONGO" "WAIT"))
-            :face (:foreground "OrangeRed1" :weight bold)
-            :order 0)
+   '(;; Each group has an implicit boolean OR operator between its selectors.
+     (:name " Overdue "  ; Optionally specify section name
+            :scheduled past
+            :order 3
+            :face 'error)
 
-     ;; Deadlines coming up — before the day grid
      (:name "📅 Deadline Approaching"
             :deadline future
             :order 1)
 
-     ;; Active FOSS work — file-based match, no tag needed
-     (:name "🚨 FOSS Active"
-            :and (:todo ("TODO" "ONGO") :file-path "foss")
-            :order 3)
-
-     ;; Meetings, standups, reports, talks
-     (:name "📋 FOSS Meetings & Standups"
-            :tag ("foss@meeting" "foss@report"
-                  "foss@log" "foss@checkin" "foss@talk")
-            :order 4)
-
-     ;; Cross-file ASAP items
-     (:name "🚨 ASAP"
-            :and (:todo ("TODO" "ONGO") :tag "t@asap")
-            :order 5)
-
-     ;; Learning — study, MSc, courses
-     (:name "🎓 Learning"
-            :and (:todo ("TODO" "ONGO") :tag ("l@" "msc@"))
-            :order 6)
-
-     ;; Reading list
-     (:name "📖 Reading"
-            :tag ("t@read" "r@article" "r@book" "b@article" "b@res")
-            :order 7)
-
-     ;; Deadlines further out
-     (:name "🗓 Upcoming Deadlines"
-            :deadline t
-            :order 8)
-
-     ;; Personal errands, home, life
-     (:name "🏠 Personal & Home"
-            :tag ("h@grocery" "h@bill" "h@plan"
-                  "w@birthday" "w@anniversary")
-            :order 9)
-
-     (:name "💪 Health & Fitness"
-            :tag ("g@workout" "g@food")
-            :order 10)
-
-     ;; Accountability — what actually got done today
-     (:name "⏱ Clocked Today"
-            :log clocked
-            :order 14)
-
-     (:name "✅ Closed Today"
-            :log close
-            :order 15)
-
-     ;; Low-energy tail
-     (:name "⏳ Waiting"  :todo "WAIT" :order 20)
-     (:name "💤 Someday"  :todo "SKIP" :order 21)
-
-     ;; Discard anything unmatched — keeps agenda clean
-     (:discard (:anything t)))))
+     (:name " Today "  ; Optionally specify section name
+            :time-grid t
+            :date today
+            :order 2)
+     (:name "⏳ Waiting"  :todo "WAIT" :order 4)
+     (:name "💤 Someday"  :todo "SKIP" :order 5)            
+     ))
+  )
 
 (use-package org-super-links :unless d/on-droid :after org
   :bind ((:map org-mode-map
@@ -1612,8 +1584,8 @@ absolute path. Finally load eglot."
  (flycheck-vale-setup))
 
 (use-package telega :if d/on-foss
-  ;; :hook
-  ;; (telega-load . telega-notifications-mode)
+  :hook
+  (telega-load . telega-notifications-mode)
   ;; (telega-load . telega-appindicator-mode)
   ;; (telega-root-mode . hl-line-mode)
   :custom-face
@@ -1622,6 +1594,7 @@ absolute path. Finally load eglot."
   :config
   (define-key global-map (kbd "C-c t") telega-prefix-map)
   (setopt telega-chat-input-markups '("org")
+          telega-emoji-use-images nil
           )
   )
 
@@ -1660,12 +1633,13 @@ absolute path. Finally load eglot."
   (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
                        ("HDMI-A-1" :scale 1.5)))
   (ewm-intercept-prefixes
-   '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#"
+   '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#" "M-*"
      ("s-f" :fullscreen) ("s-l" :fullscreen) ("s-j" :fullscreen) ("s-k" :fullscreen) ("s-;" :fullscreen)
      ("s-n" :fullscreen) ("s-p" :fullscreen) ("s-<tab>" :fullscreen)
      ("<MonBrightnessUp>" :fullscreen) ("<MonBrightnessDown>" :fullscreen)
      ("<AudioRaiseVolume>" :fullscreen) ("<AudioLowerVolume>" :fullscreen)
      ("<AudioMute>" :fullscreen) ("<AudioMicMute>" :fullscreen)
+     ("s-1" :fullscreen) ("s-2" :fullscreen) ("s-3" :fullscreen)
      ("<Print>" :fullscreen))
    ) ;; (ewm--send-intercept-keys)
   (ewm-input-config ;; (ewm--send-input-config)
@@ -1924,7 +1898,7 @@ no capturing group).  PROMPT defaults to \"Select: \"."
                     (buffer-string))
                 (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                   (match-string 0 selected)))))
-    (when url (if return url (insert url)))))
+    (when url (if return url (shell-command (format "wtype %s" url))))))
 
 (defun d/firefox-history-insert (&optional return)
   "Select a URL from Firefox history. If RETURN is non-nil, return it; else insert."

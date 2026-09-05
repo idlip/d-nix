@@ -249,7 +249,10 @@ Emacs configuration is crafted slowly by learning from all users in community. E
         # Uses bleeding edge latest kernel.
         kernelPackages = pkgs.linuxPackages_latest;
         loader = {
-          systemd-boot.enable = true;
+          systemd-boot = {
+            enable = true;
+            configurationLimit = 10; # cap boot entries, ESP is only 549M
+          };
           efi.canTouchEfiVariables = true; # maybe for dualboot
         };
         initrd.availableKernelModules = [
@@ -519,6 +522,7 @@ Emacs configuration is crafted slowly by learning from all users in community. E
           helpLine = "Let's learn more and get productive!";
         };
         atd.enable = true; # reminder tool, like @ 2:30 | exec this
+        gnome.at-spi2-core.enable = true;
       };
     }
   #+end_src
@@ -640,7 +644,7 @@ Emacs configuration is crafted slowly by learning from all users in community. E
   #+begin_src nix 
     {
       nixpkgs = {
-        overlays = [ (import inputs.emacs-overlay) ];
+        overlays = [ (import inputs.emacs-overlay) inputs.ewm.overlays.default ];
       };
       nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
         "steam-unwrapped"
@@ -899,12 +903,25 @@ Pipewire setup, just these lines enough to make sane default for it
 *** Emacs Wayland compositor - ewm
 #+begin_src nix
   {
-    programs.ewm = {
-      enable = true;
-      extraEmacsArgs = "";
-      emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
-      withSkia = false;
-    };
+    # smithay's libdisplay-info-sys 0.3.0 requires libdisplay-info < 0.4.0 (0.4 broke
+    # the C ABI). Patch pkgs.libdisplay-info just for ewm-core's own build via
+    # nix/default.nix's `pkgs` param, so libinput/mango/etc keep 0.4, no cascade rebuild.
+    programs.ewm =
+      let
+        ewmEmacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
+        ewmPackagePatched = pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
+          pkgs = pkgs // { libdisplay-info = pkgs.libdisplay-info_0_3; };
+          withScreencastSupport = true;
+          emacsPackage = ewmEmacsPackage.emacs or ewmEmacsPackage;
+        };
+      in {
+        enable = true;
+        extraEmacsArgs = "";
+        emacsPackage = ewmEmacsPackage;
+        withSkia = true; # inert here since emacsPackage set explicitly above, kept for intent
+        package = ewmPackagePatched;
+        ewmPackage = ewmPackagePatched;
+      };
   }
 #+end_src
 
@@ -1011,17 +1028,21 @@ Pipewire setup, just these lines enough to make sane default for it
 - gpg agent for polkit, and pinentry?
 
   #+begin_src nix 
-        {
-           services = {
-            gpg-agent = {
-              enable = true;
-              enableExtraSocket = true;
-              enableSshSupport = true;
-              pinentry.package = pkgs.pinentry-gnome3; 
-              sshKeys = [ "1D0F13CF9061199762A8480B520999B9E78AE837" ];
-            };
-          };
-        }
+    {
+       services = {
+        gpg-agent = {
+          enable = true;
+          enableExtraSocket = true;
+          enableSshSupport = true;
+          pinentry.package = pkgs.pinentry-gnome3; 
+          sshKeys = [ "1D0F13CF9061199762A8480B520999B9E78AE837" ];
+          defaultCacheTtl = 3600;      # 1h idle
+          maxCacheTtlSsh = 28800;      # 8h hard ceiling, ssh
+          defaultCacheTtlSsh = 3600;
+          maxCacheTtl = 28800;         # 8h hard ceiling, gpg
+        };
+      };
+    }
   #+end_src
 
 *** gnupg gpg
@@ -1134,6 +1155,7 @@ Pipewire setup, just these lines enough to make sane default for it
         cacheHome = config.home.homeDirectory + "/.local/cache";
         userDirs = {
           enable = true;
+          setSessionVariables = true;
           createDirectories = false;
           documents =  "${config.home.homeDirectory}/docs";
           download = "${config.home.homeDirectory}/dloads";
@@ -1316,85 +1338,68 @@ Pipewire setup, just these lines enough to make sane default for it
   If needed helix, try this config: [[https://gist.github.com/seungjin/fed3ed19da5366e10fef496132e9e680][toml]]
 
   #+begin_src nix
-    {
-    	programs.emacs = let
-        #  ewmPackage via osConfig calls skiaEmacs.pkgs.trivialBuild → uses Skia emacs
-      # in store → no C recompile even after GC
-    	  skiaEmacsBase = pkgs.emacs-git-pgtk.overrideAttrs (o: {
-    	    src = pkgs.fetchgit {
-    	      url = "https://codeberg.org/ezemtsov/emacs.git";
-    	      rev = "f2e4808337c384fbcd76ec6392062c9976c53366";
-    	      hash = "sha256-YRa2yvGW431AmAJirtWqzxNpykiL4qTYkT7qsF4D3zM=";
-    	    };
-    	    configureFlags = o.configureFlags ++ [ "--with-skia" ];
-    	    buildInputs = o.buildInputs ++ (with pkgs; [ skia libepoxy ]);
-    	    nativeBuildInputs = o.nativeBuildInputs ++ (with pkgs; [ autoconf automake ]);
-    	    preConfigure = (o.preConfigure or "") + "./autogen.sh\n";
-    	  });
-    	  skiaEmacs = skiaEmacsBase.overrideAttrs (o: {
-    	    passthru = (o.passthru or {}) // {
-    	      pkgs = pkgs.emacsPackagesFor skiaEmacsBase;
-    	    };
-    	  });
-    	in {
-        enable = true;
-        package = skiaEmacs;
-        extraPackages = (epkgs: (with epkgs; [
-          treesit-grammars.with-all-grammars
-          vundo undo-fu-session
-    	    rainbow-delimiters colorful-mode
-          vertico orderless marginalia corfu cape
-          consult embark olivetti
-          # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
-          embark-consult consult-eglot nix-ts-mode nix-mode
-          magit nov devdocs-browser reformatter
-          tempel eglot-tempel notmuch ol-notmuch
-          jinx envrc ultra-scroll
-          # aria2 transmission
-          # ess 
-          # webfeeder engrave-faces
-          # toc-org
-          org-ql ox-hugo markdown-mode typst-ts-mode
-          flycheck consult-flycheck flycheck-eglot org-re-reveal
-    	    flycheck-vale ghostel elfeed ox-typst
-    	    verb forge melpaPackages.mastodon melpaPackages.telega
-          osConfig.programs.ewm.ewmPackage
-          # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-          #   withScreencastSupport = true;
-          #   emacsPackage = skiaEmacs;
-          # })
-          # # dslide
-
-          (melpaBuild {
-            pname = "combobulate";
-            version = "20250621";
-            src = pkgs.fetchFromGitHub {
-              owner = "mickeynp";
-              repo = "combobulate";
-              rev = "17c71802eed2df1a6b25199784806da6763fb90c";
-              hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
-            };
-          })
-
-          (melpaBuild {
-            pname = "org-super-links";
-            version = "20250621";
-            src = pkgs.fetchFromGitHub {
-              owner = "toshism";
-              repo = "org-super-links";
-              rev = "ce04bd04b20c498f6deb6338aff142f312144e3b";
-              hash = "sha256-9SGb+imKyi6J+mpBtkheOLAIpmd0E55i0BOGBT617gE=";
-            };
-          })
-
-        ]));
-      };
-
-      xdg.configFile."emacs/init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/init.el";
-
-      xdg.configFile."emacs/early-init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/early-init.el";
-
-    }
+    	{
+    	  programs.emacs = {
+    	    # emacs31-pwayl from ewm's own overlay (nix/emacs.nix): emacs-git (master)
+    	    # base + pwayl/skia, no GTK/pgtk/X. See core.nix nixpkgs.overlays.
+    	    enable = true;
+    	    package = pkgs.emacs31-pwayl;
+    	    extraPackages = (epkgs: (with epkgs; [
+    	      treesit-grammars.with-all-grammars
+    	      vundo undo-fu-session
+    	      rainbow-delimiters colorful-mode
+    	      vertico orderless marginalia corfu cape
+    	      consult embark olivetti
+    	      # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
+    	      embark-consult consult-eglot nix-ts-mode nix-mode
+    	      magit nov devdocs-browser reformatter
+    	      tempel eglot-tempel notmuch ol-notmuch
+    	      jinx envrc ultra-scroll
+    	      # aria2 transmission
+    	      # ess
+    	      # webfeeder engrave-faces
+    	      # toc-org
+    	      org-ql ox-hugo markdown-mode typst-ts-mode
+    	      flycheck consult-flycheck flycheck-eglot org-re-reveal
+    	      flycheck-vale ghostel elfeed ox-typst
+    	      verb forge melpaPackages.mastodon melpaPackages.telega
+    	      osConfig.programs.ewm.ewmPackage
+    	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
+    	      #   withScreencastSupport = true;
+    	      #   emacsPackage = skiaEmacs;
+    	      # })
+    	      # # dslide
+    	
+    	      (melpaBuild {
+    	        pname = "combobulate";
+    	        version = "20250621";
+    	        src = pkgs.fetchFromGitHub {
+    	          owner = "mickeynp";
+    	          repo = "combobulate";
+    	          rev = "17c71802eed2df1a6b25199784806da6763fb90c";
+    	          hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
+    	        };
+    	      })
+    	
+    	      (melpaBuild {
+    	        pname = "org-super-links";
+    	        version = "20250621";
+    	        src = pkgs.fetchFromGitHub {
+    	          owner = "toshism";
+    	          repo = "org-super-links";
+    	          rev = "ce04bd04b20c498f6deb6338aff142f312144e3b";
+    	          hash = "sha256-9SGb+imKyi6J+mpBtkheOLAIpmd0E55i0BOGBT617gE=";
+    	        };
+    	      })
+    	
+    	    ]));
+    	  };
+    	
+    	  xdg.configFile."emacs/init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/init.el";
+    	
+    	  xdg.configFile."emacs/early-init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/early-init.el";
+    	
+    	}
   #+end_src
 
 
@@ -1495,6 +1500,8 @@ Pipewire setup, just these lines enough to make sane default for it
   ];
 #+end_src
 
+***** Utilities function
+
 - Orderless matching of completing (commandline) candidates - Inspired by Oantolin's emacs orderless
 #+begin_src js :tangle ~/.config/glide/glide.ts
   // ============================================================================
@@ -1508,14 +1515,63 @@ Pipewire setup, just these lines enough to make sane default for it
       return words.every(word => hay.includes(word));
   }
 
+  function matcher(haystack: string) {
+      return ({ input }: { input: string }) => orderless_match(haystack, input);
+  }
+
+  function to_org_link(url: string, label: string): string {
+      return `[[${url}][${label}]]`;
+  }
+
+  function to_markdown_link(url: string, label: string): string {
+      return `[${label}](${url})`;
+  }
+
+  function to_org_quote(text: string): string {
+      return `#+begin_quote\n${text}\n#+end_quote`;
+  }
+
+  async function yank(text: string): Promise<void> {
+      await navigator.clipboard.writeText(text);
+  }
+
+  function looks_like_url(text: string): boolean {
+      const t = text.trim();
+      return /^https?:\/\//i.test(t) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(t);
+  }
+
+  function pick_yank_format(url: string, label: string) {
+      glide.commandline.show({
+          title: 'Yank as…',
+          options: [
+              { label: 'Plain', text: url },
+              { label: 'Org-link', text: to_org_link(url, label) },
+              { label: 'Markdown', text: to_markdown_link(url, label) },
+          ].map(fmt => ({
+              label: fmt.label,
+              description: fmt.text,
+              matches: matcher(fmt.label),
+              async execute() { await yank(fmt.text); },
+          })),
+      });
+  }
+
+  async function discard_tab_safely(tab_id: number): Promise<void> {
+      const current = await glide.tabs.active();
+      if (current.id === tab_id) {
+          const tabs = await browser.tabs.query({ currentWindow: true });
+          const idx = tabs.findIndex(t => t.id === current.id);
+          const next = tabs[idx + 1] || tabs[idx - 1];
+          if (next?.id) await browser.tabs.update(next.id, { active: true });
+      }
+      await browser.tabs.discard(tab_id);
+  }
+
   function history_frecency(item: browser.history.HistoryItem): number {
       const age_hours = (Date.now() - (item.lastVisitTime ?? 0)) / 3_600_000;
       return (item.visitCount ?? 0) / (age_hours + 2);
   }
-#+end_src
 
-- func to show completion for tabs
-#+begin_src js :tangle ~/.config/glide/glide.ts
   async function get_current_tab() {
       const tabs = await browser.tabs.query({ active: true, currentWindow: true });
       return tabs[0];
@@ -1543,12 +1599,10 @@ Pipewire setup, just these lines enough to make sane default for it
   }
 #+end_src
 
-- Tab picket for splitting, closing or discarding
-#+begin_src js :tangle ~/.config/glide/glide.ts
-  // ============================================================================
-  // TAB MANAGEMENT
-  // ============================================================================
+***** Pickers
 
+- func to show completion for tabs
+#+begin_src js :tangle ~/.config/glide/glide.ts
   async function show_tab_picker(action: 'close' | 'discard', filter_fn?: (tab: browser.tabs.Tab) => boolean) {
       const tabs = await browser.tabs.query({ currentWindow: true });
       const filtered = filter_fn ? tabs.filter(filter_fn) : tabs;
@@ -1559,30 +1613,19 @@ Pipewire setup, just these lines enough to make sane default for it
           options: filtered.map((tab) => ({
               label: tab.title || tab.url || "Untitled",
               description: tab.url,
-              matches({ input }) {
-                  return orderless_match(`${tab.title} ${tab.url}`, input);
-              },
+              matches: matcher(`${tab.title} ${tab.url}`),
               async execute() {
                   if (tab.id === undefined) return;
                   if (action === 'close') {
                       await browser.tabs.remove(tab.id);
                   } else {
-                      const current_tab = await glide.tabs.active();
-                      if (current_tab.id === tab.id) {
-                          const all_tabs = await browser.tabs.query({ currentWindow: true });
-                          const idx = all_tabs.findIndex(t => t.id === current_tab.id);
-                          const next = all_tabs[idx + 1] || all_tabs[idx - 1];
-                          if (next?.id) await browser.tabs.update(next.id, { active: true });
-                      }
-                      await browser.tabs.discard(tab.id);
+                      await discard_tab_safely(tab.id);
                   }
               },
           })),
       });
   }
-#+end_src
-- Split view picker for tabs
-#+begin_src js :tangle ~/.config/glide/glide.ts
+
   async function show_split_view_picker(tab_id: number) {
       const all_tabs = await glide.tabs.query({});
 
@@ -1591,9 +1634,7 @@ Pipewire setup, just these lines enough to make sane default for it
           options: all_tabs.map((tab) => ({
               label: tab.title || tab.url || "Untitled",
               description: tab.url,
-              matches({ input }) {
-                  return orderless_match(`${tab.title} ${tab.url}`, input);
-              },
+              matches: matcher(`${tab.title} ${tab.url}`),
               async execute() {
                   if (tab.id === tab_id) {
                       glide.commandline.show({ title: "Cannot split with current tab" });
@@ -1605,6 +1646,8 @@ Pipewire setup, just these lines enough to make sane default for it
       });
   }
 #+end_src
+
+***** History navigation
 
 - History picker to search for links (Ideally firefox URL bar itself does it quick)
 #+begin_src js :tangle ~/.config/glide/glide.ts
@@ -1660,16 +1703,16 @@ Pipewire setup, just these lines enough to make sane default for it
           options: filtered.slice(0, 500).map((item) => ({
               label: item.title || item.url,
               description: item.url,
-              matches({ input }) {
-                  return orderless_match(`${item.title} ${item.url}`, input);
-              },
+              matches: matcher(`${item.title} ${item.url}`),
               async execute() {
                   await swap_to_tab(item.url);
               },
           })),
       });
   }
+
 #+end_src
+
 - Open recently closed tabs in this session. Avoid many C-S-t to open dozens of tab
 #+begin_src js :tangle ~/.config/glide/glide.ts
 
@@ -1686,9 +1729,7 @@ Pipewire setup, just these lines enough to make sane default for it
           options: tabs.map((tab: any) => ({
               label: tab.title || tab.url || 'Untitled',
               description: tab.url,
-              matches({ input }: { input: string }) {
-                  return orderless_match(`${tab.title} ${tab.url}`, input);
-              },
+              matches: matcher(`${tab.title} ${tab.url}`),
               async execute() {
                   await (browser.sessions as any).restore(tab.sessionId);
               },
@@ -1696,6 +1737,8 @@ Pipewire setup, just these lines enough to make sane default for it
       });
   }
 #+end_src
+
+***** Universal picker
 
 - Unify opening commands just like qutebrowser; :open
 #+begin_src js :tangle ~/.config/glide/glide.ts
@@ -1710,68 +1753,80 @@ Pipewire setup, just these lines enough to make sane default for it
           browser.tabs.query({}),
       ]);
 
-      const seen = new Set<string>();
-      const options: any[] = [];
-
       const go = async (url: string) => {
           if (on_select) return on_select(url);
           await open_url(url, open_in_new_tab, cookie_store_id);
       };
 
-      options.push({
-          label: 'Search…',
-          description: 'type query and press enter',
-          matches() { return true; },
-          async execute({ input }: { input: string }) {
-              const url = `https://duckduckgo.com/?q=${encodeURIComponent(input)}`;
-              await go(url);
+      const seen = new Set<string>();
+      const canonical = (url: string) => url.split('#')[0];
+      const dedup = <T extends { url?: string }>(items: T[]) =>
+          items.filter(item => {
+              if (!item.url) return false;
+              const key = canonical(item.url);
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+          });
+
+      const to_option = (title: string | undefined, url: string, description: string, is_tab = false) => ({
+          label: title || url,
+          description,
+          matches: matcher(`${title} ${url}`),
+          async execute() {
+              if (!is_tab) return go(url);
+              if (on_select) return on_select(url);
+              if (cookie_store_id || open_in_new_tab) return open_url(url, open_in_new_tab, cookie_store_id);
+              return swap_to_tab(url);
           },
       });
 
-      for (const tab of all_tabs) {
-          if (!tab.url || seen.has(tab.url)) continue;
-          seen.add(tab.url);
-          options.push({
-              label: tab.title || tab.url,
-              description: `[open]  ${tab.url}`,
-              matches({ input }: { input: string }) {
-                  return orderless_match(`${tab.title} ${tab.url}`, input);
-              },
-              async execute() {
-                  if (on_select) return on_select(tab.url!);
-                  if (cookie_store_id || open_in_new_tab) {
-                      await open_url(tab.url!, open_in_new_tab, cookie_store_id);
-                  } else {
-                      await swap_to_tab(tab.url!);
-                  }
-              },
-          });
-      }
-
       const ranked_history = history.slice().sort((a, b) => history_frecency(b) - history_frecency(a));
 
-      for (const item of ranked_history) {
-          const canonical = (item.url || '').split('#')[0];
-          if (!item.url || seen.has(canonical)) continue;
-          seen.add(canonical);
-          options.push({
-              label: item.title || item.url,
-              description: item.url,
-              matches({ input }: { input: string }) {
-                  return orderless_match(`${item.title} ${item.url}`, input);
+      const options: any[] = [
+          {
+              label: 'Search / Open…',
+              description: 'looks like a url -> opens directly, else searches your default engine',
+              matches() { return true; },
+              async execute({ input }: { input: string }) {
+                  if (looks_like_url(input)) {
+                      return go(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+                  }
+                  if (on_select || cookie_store_id) {
+                      // browser.search.search has no cookieStoreId/on_select equivalent,
+                      // container-open and picker-callback flows fall back to a plain url.
+                      return go(`https://duckduckgo.com/?q=${encodeURIComponent(input)}`);
+                  }
+                  const tab = await glide.tabs.active();
+                  if (open_in_new_tab) {
+                      await browser.search.search({ query: input, disposition: 'NEW_TAB' });
+                  } else {
+                      await browser.search.search({ query: input, tabId: tab.id });
+                  }
               },
-              async execute() {
-                  await go(item.url);
-              },
-          });
-      }
+          },
+          ...dedup(all_tabs).map(tab => to_option(tab.title, tab.url!, `[open]  ${tab.url}`, true)),
+          ...dedup(ranked_history).map(item => to_option(item.title, item.url!, item.url!)),
+      ];
 
       const container_label = cookie_store_id ? ' [container]' : '';
       const mode = open_in_new_tab ? 'New Tab' : 'Open';
-      glide.commandline.show({
-          title: `${mode}${container_label} (${options.length - 1})`,
-          options,
+      const show = (input?: string) =>
+          glide.commandline.show({ title: `${mode}${container_label} (${options.length - 1})`, options, input });
+
+      options.push({
+          label: 'Search full history…',
+          description: 'beyond the recent 1000 — query everything for this term',
+          matches() { return true; },
+          async execute({ input }: { input: string }) {
+              const deep = await browser.history.search({ text: input, startTime: 0, maxResults: 500 });
+              const extra = dedup(deep).map(item => to_option(item.title, item.url!, item.url!));
+              options.splice(options.length - 1, 0, ...extra);
+              show(input);
+          },
       });
+
+      show();
   }
 #+end_src
 
@@ -1796,11 +1851,11 @@ Pipewire setup, just these lines enough to make sane default for it
           title: `Container for: ${url.length > 50 ? url.slice(0, 50) + '…' : url}`,
           options: [
               { label: 'Default', description: 'no container',
-                matches({ input }: any) { return orderless_match('default', input); },
+                matches: matcher('default'),
                 async execute() { await create_in(); } },
               ...containers.map((c: any) => ({
                   label: c.name, description: c.color,
-                  matches({ input }: any) { return orderless_match(c.name, input); },
+                  matches: matcher(c.name),
                   async execute() { await create_in(c.cookieStoreId); },
               })),
           ],
@@ -1821,7 +1876,7 @@ Pipewire setup, just these lines enough to make sane default for it
   // LINK PICKER - Choose links on page
   // ============================================================================
 
-  async function show_link_picker(open_in_new_tab: boolean = false, yank: boolean = false) {
+  async function show_link_picker(open_in_new_tab: boolean = false, yank_mode: boolean = false) {
       const current_tab = await get_current_tab();
       if (!current_tab.id) return;
 
@@ -1895,21 +1950,16 @@ Pipewire setup, just these lines enough to make sane default for it
           return;
       }
 
-      const title = yank ? 'Yank Link' : open_in_new_tab ? 'Open Link in New Tab' : 'Open Link';
+      const title = yank_mode ? 'Yank Link' : open_in_new_tab ? 'Open Link in New Tab' : 'Open Link';
       glide.commandline.show({
           title: `${title} (${links.length})`,
           options: links.map((link) => ({
               label: link.text,
               description: link.context ? `${link.context}  •  ${link.href}` : link.href,
-              matches({ input }) {
-                  return orderless_match(`${link.text} ${link.context} ${link.href}`, input);
-              },
+              matches: matcher(`${link.text} ${link.context} ${link.href}`),
               async execute() {
-                  if (yank) {
-                      await glide.content.execute(
-                          (href: string) => navigator.clipboard.writeText(href),
-                          { tab_id: current_tab.id, args: [link.href] }
-                      );
+                  if (yank_mode) {
+                      pick_yank_format(link.href, link.text);
                   } else if (open_in_new_tab) {
                       await browser.tabs.create({ url: link.href });
                   } else {
@@ -1937,7 +1987,7 @@ Pipewire setup, just these lines enough to make sane default for it
       try {
           items = await glide.content.execute(() => {
               const results: Array<{ type: string; text: string; detail?: string; xpath: string }> = [];
-              const MAX = 500;
+              const MAX = 800;
 
               const get_xpath = (element: Element): string => {
                   if (element.id) return `//*[@id="${element.id}"]`;
@@ -1953,11 +2003,32 @@ Pipewire setup, just these lines enough to make sane default for it
                   return path;
               };
 
-              const clean = (text: string, max: number = 80): string => {
+              const clean = (text: string, max: number = 120): string => {
                   const t = text.trim().replace(/\s+/g, ' ');
                   return t.length > max ? t.substring(0, max) + '...' : t;
               };
 
+              // TEXT FIRST -- same coverage as the native findbar: any visible
+              // text node, not a fixed tag whitelist.
+              const skip_tags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+              const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+                  acceptNode(node) {
+                      const parent = node.parentElement;
+                      return parent && !skip_tags.has(parent.tagName)
+                          ? NodeFilter.FILTER_ACCEPT
+                          : NodeFilter.FILTER_REJECT;
+                  }
+              });
+              let scanned = 0;
+              let node: Node | null;
+              while ((node = walker.nextNode()) && scanned < 5000 && results.length < MAX) {
+                  scanned++;
+                  const text = clean(node.textContent || '');
+                  if (text.length < 3) continue;
+                  results.push({ type: 'text', text, detail: '', xpath: get_xpath(node.parentElement!) });
+              }
+
+              // SEMANTIC TIER -- headings/landmarks second, for jump-to-section nav.
               document.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(el => {
                   if (results.length >= MAX) return;
                   const level = el.tagName[1];
@@ -1979,14 +2050,6 @@ Pipewire setup, just these lines enough to make sane default for it
                   });
               });
 
-              document.querySelectorAll('p, li, dt, dd, figcaption, blockquote').forEach(el => {
-                  if (results.length >= MAX) return;
-                  const text = clean(el.textContent || '', 120);
-                  if (text.length > 5) {
-                      results.push({ type: 'text', text, detail: '', xpath: get_xpath(el) });
-                  }
-              });
-
               return results;
           }, { tab_id: current_tab.id });
       } catch (error) {
@@ -1999,24 +2062,26 @@ Pipewire setup, just these lines enough to make sane default for it
           return;
       }
 
+      const scroll_to = async (xpath: string) => {
+          await glide.content.execute((xpath: string) => {
+              const el = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue as HTMLElement;
+              if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  const orig = el.style.outline;
+                  el.style.outline = '3px solid orange';
+                  setTimeout(() => { el.style.outline = orig; }, 2000);
+              }
+          }, { tab_id: current_tab.id!, args: [xpath] });
+      };
+
       glide.commandline.show({
           title: `Navigate Page (${items.length})`,
           options: items.map((item) => ({
               label: item.text,
               description: item.detail,
-              matches({ input }) {
-                  return orderless_match(item.text, input);
-              },
+              matches: matcher(item.text),
               async execute() {
-                  await glide.content.execute((xpath: string) => {
-                      const el = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue as HTMLElement;
-                      if (el) {
-                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          const orig = el.style.outline;
-                          el.style.outline = '3px solid orange';
-                          setTimeout(() => { el.style.outline = orig; }, 2000);
-                      }
-                  }, { tab_id: current_tab.id, args: [item.xpath] });
+                  await scroll_to(item.xpath);
               },
           })),
       });
@@ -2034,7 +2099,7 @@ Pipewire setup, just these lines enough to make sane default for it
             contexts: ["link"],
             onclick(info) {
                 if (!info.linkUrl) return;
-                void navigator.clipboard.writeText(`[[${info.linkUrl}][${info.linkText || info.linkUrl}]]`);
+                void yank(to_org_link(info.linkUrl, info.linkText || info.linkUrl));
             },
         });
 
@@ -2044,7 +2109,7 @@ Pipewire setup, just these lines enough to make sane default for it
             contexts: ["link"],
             onclick(info) {
                 if (!info.linkUrl) return;
-                void navigator.clipboard.writeText(`[${info.linkText || info.linkUrl}](${info.linkUrl})`);
+                void yank(to_markdown_link(info.linkUrl, info.linkText || info.linkUrl));
             },
         });
 
@@ -2064,7 +2129,39 @@ Pipewire setup, just these lines enough to make sane default for it
             contexts: ["selection"],
             onclick(info) {
                 if (!info.selectionText) return;
-                void navigator.clipboard.writeText(`#+begin_quote\n${info.selectionText}\n#+end_quote`);
+                void yank(to_org_quote(info.selectionText));
+            },
+        });
+
+        browser.menus.create({
+            id: "yank-page-org",
+            title: "Yank page as org-link",
+            contexts: ["page"],
+            onclick(info, tab) {
+                const url = info.pageUrl || tab?.url;
+                if (!url) return;
+                void yank(to_org_link(url, tab?.title || url));
+            },
+        });
+
+        browser.menus.create({
+            id: "yank-page-markdown",
+            title: "Yank page as markdown",
+            contexts: ["page"],
+            onclick(info, tab) {
+                const url = info.pageUrl || tab?.url;
+                if (!url) return;
+                void yank(to_markdown_link(url, tab?.title || url));
+            },
+        });
+
+        browser.menus.create({
+            id: "yank-image-org",
+            title: "Yank image URL as org-link",
+            contexts: ["image"],
+            onclick(info) {
+                if (!info.srcUrl) return;
+                void yank(to_org_link(info.srcUrl, info.srcUrl));
             },
         });
     }
@@ -2090,18 +2187,16 @@ Pipewire setup, just these lines enough to make sane default for it
           ].map(fmt => ({
               label: fmt.label,
               description: fmt.description,
-              matches({ input }: { input: string }) {
-                  return orderless_match(fmt.label, input);
-              },
+              matches: matcher(fmt.label),
               async execute() {
                   const lines = sorted.map(t => {
                       const url = t.url ?? "";
                       const title = (t.title ?? url).replace(/\[|\]/g, "");
-                      if (fmt.label === "Org-mode") return `- [[${url}][${title}]]`;
-                      if (fmt.label === "Markdown") return `- [${title}](${url})`;
+                      if (fmt.label === "Org-mode") return `- ${to_org_link(url, title)}`;
+                      if (fmt.label === "Markdown") return `- ${to_markdown_link(url, title)}`;
                       return `- ${url}`;
                   });
-                  await navigator.clipboard.writeText(lines.join("\n"));
+                  await yank(lines.join("\n"));
               },
           })),
       });
@@ -2134,9 +2229,7 @@ Pipewire setup, just these lines enough to make sane default for it
           options: commands.map((cmd) => ({
               label: cmd.label,
               description: cmd.description,
-              matches({ input }) {
-                  return orderless_match(`${cmd.mode} ${cmd.lhs} ${cmd.action} ${cmd.description}`, input);
-              },
+              matches: matcher(`${cmd.mode} ${cmd.lhs} ${cmd.action} ${cmd.description}`),
               async execute() {
                   if (typeof cmd.rhs === 'string') {
                       await glide.excmds.execute(cmd.rhs);
@@ -2282,37 +2375,22 @@ Pipewire setup, just these lines enough to make sane default for it
   // ============================================================================
 
   function setup_styles() {
+      // Colors come from userChrome.css's :root (GLIDE UI COLORS block) —
+      // same chrome document, cascades in automatically. Retint the theme
+      // there, not here.
       glide.styles.add(css`
-      :root {
-        --completion-color: #248f6c;
-        --completion-bg: #222b32;
-        --completion-opacity: 0.7;
-        --glide-fallback-mode: #666;
-
-        --glide-mode-normal: #4caf50;
-        --glide-mode-insert: #2196f3;
-        --glide-mode-visual: #9c27b0;
-        --glide-mode-command: #ff9800;
-        --glide-mode-hint: #03a9f4;
-        --glide-mode-ignore: #9e9e9e;
-        --glide-mode-op-pending: #f44336;
-      }
-
       #glide-hints-container * {
         text-transform: uppercase;
         font-family: "Aporetic Sans Mono";
       }
 
-      [anonid="glide-commandline-completions"] .gcl-option:not(.focused):hover {
-        background: rgba(77, 217, 229, var(--completion-opacity));
-      }
       [anonid="glide-commandline-completions"] {
         max-height: 40vh;
         overflow-y: auto;
       }
       [anonid="glide-commandline-completions"] .focused {
-        background: rgba(77, 217, 229, var(--completion-opacity));
-        color: black;
+        background: color-mix(in srgb, var(--completion-color) calc(var(--completion-opacity) * 100%), transparent);
+        color: var(--m-fg-main);
       }
       .CustomCompletionOption:not(.focused) td.description {
         background: var(--completion-bg);
@@ -2383,16 +2461,7 @@ Pipewire setup, just these lines enough to make sane default for it
   function setup_excmds() {
       glide.excmds.create(
           { name: "tab_discard", description: "Discard current tab" },
-          async ({ tab_id }) => {
-              const current = await glide.tabs.active();
-              if (current.id === tab_id) {
-                  const tabs = await browser.tabs.query({ currentWindow: true });
-                  const idx = tabs.findIndex(t => t.id === current.id);
-                  const next = tabs[idx + 1] || tabs[idx - 1];
-                  if (next?.id) await browser.tabs.update(next.id, { active: true });
-              }
-              await browser.tabs.discard(tab_id);
-          }
+          async ({ tab_id }) => discard_tab_safely(tab_id)
       );
       glide.excmds.create(
           { name: "toggle_document_fonts", description: "Toggle page fonts vs user fonts" },
@@ -2495,6 +2564,9 @@ Pipewire setup, just these lines enough to make sane default for it
       glide.keymaps.set(NIK, "<C-A-f>", "forward");
 
       // Hints
+      glide.keymaps.set("normal", "ff", "hint");
+      glide.keymaps.set("normal", "ft", "hint --action=newtab-click");
+      glide.keymaps.set("normal", "fi", "hint -e true");
       glide.keymaps.set("normal", "<C-.>", "hint");
       glide.keymaps.set("normal", "<A-.>", "hint --action=newtab-click");
       glide.keymaps.set("normal", "<A-;>", "hint --location=browser-ui");
@@ -2602,7 +2674,7 @@ Pipewire setup, just these lines enough to make sane default for it
       // Split views
       // glide.keymaps.set(["normal", "insert"], "<C-o>", "jumplist_back");
       // glide.keymaps.set(["normal", "insert"], "<C-i>", "jumplist_forward");
-      glide.keymaps.set("normal", "<C-i>", "toggle_document_fonts");
+      glide.keymaps.set(NIK, "<C-i>", "toggle_document_fonts");
       glide.keymaps.set("normal", "<C-x>2", "split_view_picker");
       glide.keymaps.set("normal", "<C-x>1", ({ tab_id }) =>
           glide.unstable.split_views.separate(tab_id),
@@ -2628,6 +2700,13 @@ Pipewire setup, just these lines enough to make sane default for it
       // Recently closed & copy tabs
       glide.keymaps.set(["normal", "insert"], "<A-r>", "recently_closed_picker");
       glide.keymaps.set(["normal", "insert"], "<leader>Y", "copy_tabs_as_links");
+
+      // glide.keymaps.set(["normal", "insert"], "<C-l>", "universal_open");
+
+      // Guarantees devtools toggle isn't swallowed by Glide's own key capture.
+      glide.keymaps.set(["normal", "insert"], "<C-S-i>", () =>
+          glide.keys.send("<C-S-i>", { skip_mappings: true }),
+      );
   }
 #+end_src
 
@@ -2645,7 +2724,7 @@ Pipewire setup, just these lines enough to make sane default for it
       setup_keymaps();
       glide.autocmds.create("ConfigLoaded", () => {
           setup_redirects();
-          setup_notifications();
+          // setup_notifications();
           setup_idle_discard();
           void setup_context_menus();
       });
@@ -5152,28 +5231,6 @@ Pipewire setup, just these lines enough to make sane default for it
           enable = true;
         };
 
-        ssh = {
-          enable = true;
-          enableDefaultConfig = false;
-          # extraOptionOverrides = {
-          #   SetEnv = "TERM=xterm-256color";
-          # };
-          matchBlocks."*" = {
-            forwardAgent = false;
-            addKeysToAgent = "no";
-            compression = false;
-            serverAliveInterval = 0;
-            serverAliveCountMax = 3;
-            hashKnownHosts = false;
-            userKnownHostsFile = "~/.ssh/known_hosts";
-            controlMaster = "no";
-            controlPath = "~/.ssh/master-%r@%n:%p";
-            controlPersist = "no";
-            forwardX11Trusted = true;
-            forwardX11 = true;
-          };
-        };
-
         fzf = {
           enable = true;
           defaultCommand = "fd --type f";
@@ -5184,6 +5241,33 @@ Pipewire setup, just these lines enough to make sane default for it
   #+end_src
 
 ** CLI Setup
+
+*** SSH Setup
+
+#+begin_src nix
+  {
+    programs.ssh = {
+      enable = true;
+      enableDefaultConfig = false;
+      settings."*" = {
+        forwardAgent = false;
+        addKeysToAgent = "yes";
+        compression = false;
+        serverAliveInterval = 60;
+        serverAliveCountMax = 3;
+        hashKnownHosts = false;
+        userKnownHostsFile = "~/.ssh/known_hosts";
+        controlMaster = "auto";
+        controlPath = "~/.ssh/master-%r@%n:%p";
+        controlPersist = "10m";
+        forwardX11Trusted = false;
+        forwardX11 = false;
+        SetEnv = {TERM="xterm-256color";};
+        TCPKeepAlive = "yes";
+      };
+    };
+  }
+#+end_src
 
 *** HomeSession Variables
 - To set variables for all shell.
@@ -6397,10 +6481,9 @@ Pipewire setup, just these lines enough to make sane default for it
   (foss-task
    ;; :doc "TODO with effort + scheduled date"
    "TODO " (r "Task title" task) " :foss@task:" n
-   "SCHEDULED: " (format-time-string "[%Y-%m-%d %a]") n
+   "SCHEDULED: " (format-time-string "<%Y-%m-%d %a>") n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
-   ":EFFORT:   " (p "1:00") n
    ":END:" n
    q)
 
@@ -6470,6 +6553,16 @@ Pipewire setup, just these lines enough to make sane default for it
    ":END:" n
    r n
    q)
+  (daily-journal
+   (format-time-string "%H:%M") " - #" (format-time-string "%j") " Day :j@daily:" n
+   ":PROPERTIES:" n
+   ":ID:       " (org-id-new) n
+   ":END:" n n
+   "- TODO :: " p n
+   "- ONGO :: " p n
+   "- WAIT :: " p n
+   "- DONE :: " p n
+   "- SKIP :: " n r q)
 
   (inbox-entry
     p "  :z@seed:" n
@@ -6736,6 +6829,22 @@ Pipewire setup, just these lines enough to make sane default for it
     (ie    "i.e., ")
     (emdash "—") (endash "–") (arrow "→") (rarrow "⇒") (check "✓") (cross "✗")
 
+    (csvsublistmonk
+     (p (completing-read "Email: " nil) email) ","
+     "\"" (p (completing-read "Name: " nil) name) "\","
+     "\"{" (p (let (pairs)
+                (condition-case nil
+                    (while t
+                      (let* ((key (read-string "Attr key (C-g finish): "))
+                             (val (read-string (format "Attr value for \"%s\": " key)))
+                             (val-str (if (string-match-p "\\`-?[0-9]+\\(\\.[0-9]+\\)?\\'" val)
+                                          val
+                                        (format "\"\"%s\"\"" val))))
+                        (push (format "\"\"%s\"\": %s" key val-str) pairs)))
+                  (quit nil))
+                (string-join (nreverse pairs) ", ")))
+     "}\"")
+
 
     bash-ts-mode conf-mode
     (func "function " (p "fname") "() {" n> p n> n "}")
@@ -6804,7 +6913,7 @@ ibuffer to list and manage buffers
   #+begin_src emacs-lisp
     (add-to-list 'display-buffer-alist
                  '((or (derived-mode . occur-mode)
-                       (derived-mode . eshell-mode) (derived-mode . eat-mode) (derived-mode . ghostel-mode)
+                       (derived-mode . eshell-mode) (derived-mode . eat-mode)
                        (derived-mode . help-mode)
                        (derived-mode . term-mode) (derived-mode . compilation-mode)
                        (derived-mode . shell-mode) (derived-mode . grep-mode) (derived-mode . shell-command-mode)
@@ -7025,6 +7134,22 @@ to get bash alias to eshell way
       :hook (after-init . ghostel-comint-global-mode))
   #+end_src
 
+**** Tramp
+- ssh never been easy?
+  #+begin_src emacs-lisp
+    (setopt
+     tramp-use-ssh-controlmaster-options nil  ; use ~/.ssh/config multiplexing
+     tramp-default-method "ssh"
+     remote-file-name-inhibit-cache 60        ; cache remote stat 60s, less round-trips
+     tramp-verbose 1                          ; quiet
+     vc-handled-backends '(Git))
+
+    (setq vc-ignore-dir-regexp
+          (format "\\(%s\\)\\|\\(%s\\)"
+                  vc-ignore-dir-regexp
+                  tramp-file-name-regexp))
+  #+end_src
+
 **** comint
 - A command interpreter for emacs, used by many repls.
 
@@ -7032,7 +7157,6 @@ to get bash alias to eshell way
     (setq comint-pager "cat")
     (setenv "MANPAGER" "cat") ;; or mxp script
   #+end_src
-
 
 **** executable
 - makes =*.sh= files executable by save
@@ -8055,6 +8179,8 @@ Some best resources to refer (only for patience people):
 
     :config
     (load-theme 'modus-vivendi t))
+
+  (add-to-list 'custom-theme-load-path (locate-user-emacs-file "themes/"))
 #+end_src
 
 - Matugen theme palette via noctalia shell
@@ -8210,8 +8336,9 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
              (:map org-mode-map
                    ("C-c l" . org-store-link)
-                   ("M-n" . org-shiftdown)
-                   ("M-p" . org-shiftup)
+                   ("M-n" . org-shiftdown) ("M-p" . org-shiftup)
+                   ("C-x C-n" . org-next-item) ("C-x C-p" . org-previous-item)
+                   ("M-g M-n" . org-next-item) ("M-g M-p" . org-previous-item)
                    ))
 
       :custom
@@ -8280,6 +8407,15 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       :custom
       (org-agenda-restore-windows-after-quit t)
       (org-agenda-window-setup 'only-window)
+      (org-agenda-span 1)
+      (org-agenda-start-day "+0d")
+      (org-agenda-current-time-string "← now ───────────────────────────────────────────────")
+      (org-agenda-time-grid '((daily today require-timed) (1100 1500 1800 2100) " :: " "┄┄┄┄┄┄"))
+      (org-agenda-prefix-format
+       '((agenda . "  %?-2i %t ")
+         (todo . " %i %-12:c")
+         (tags . " %i %-12:c")
+         (search . " %i %-12:c")))
 
       (org-agenda-files
        '("~/d-sync/notes/d-brain.org"
@@ -8294,16 +8430,13 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
           ((agenda "" ((org-agenda-span 1)))))
 
          ;; Pure work view —  during work hours
-         ("f" "FOSS Dashboard"
+         ("d" "Dashboard"
           ((agenda ""
-                   ((org-agenda-span 1)
-                    (org-agenda-files '("~/d-sync/notes/foss.org"))))
+                   ((org-agenda-span 1)))
            (todo "ONGO"
-                 ((org-agenda-files '("~/d-sync/notes/foss.org"))
-                  (org-agenda-overriding-header "Active Now")))
+                 ((org-agenda-overriding-header "Active Now")))
            (todo "TODO"
-                 ((org-agenda-files '("~/d-sync/notes/foss.org"))
-                  (org-agenda-max-entries 15)
+                 ((org-agenda-max-entries 15)
                   (org-agenda-overriding-header "Backlog")))))
 
          ;; Sunday ritual
@@ -8341,7 +8474,9 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
          ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
          ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
          ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-         ("d"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+         ("d" "D Brain")
+         ("dn"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
+         ("dj"  "D Brain"           entry (file+olp+datetree "d-brain.org") "daily-journal%?"   :empty-lines 1)
          ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
          ("b"  "Blog")
          ("bb" "Blog Post"         plain (file ,(lambda ()
@@ -8447,81 +8582,30 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
     (use-package org-super-agenda :after org
       :hook (org-agenda-mode . org-super-agenda-mode)
+      (org-agenda-mode . olivetti-mode)
       :custom
       (org-super-agenda-hide-empty-groups t)
-      (org-super-agenda-header-separator
-       (concat (make-string 120 ?─) "\n\n"))
       (org-agenda-block-separator ?─)
 
       (org-super-agenda-groups
-       '(
-         ;; Face the truth first — overdue items never hide
-         (:name "🔥 Overdue"
-                :and (:scheduled past :todo ("TODO" "ONGO" "WAIT"))
-                :face (:foreground "OrangeRed1" :weight bold)
-                :order 0)
+       '(;; Each group has an implicit boolean OR operator between its selectors.
+         (:name " Overdue "  ; Optionally specify section name
+                :scheduled past
+                :order 3
+                :face 'error)
 
-         ;; Deadlines coming up — before the day grid
          (:name "📅 Deadline Approaching"
                 :deadline future
                 :order 1)
 
-         ;; Active FOSS work — file-based match, no tag needed
-         (:name "🚨 FOSS Active"
-                :and (:todo ("TODO" "ONGO") :file-path "foss")
-                :order 3)
-
-         ;; Meetings, standups, reports, talks
-         (:name "📋 FOSS Meetings & Standups"
-                :tag ("foss@meeting" "foss@report"
-                      "foss@log" "foss@checkin" "foss@talk")
-                :order 4)
-
-         ;; Cross-file ASAP items
-         (:name "🚨 ASAP"
-                :and (:todo ("TODO" "ONGO") :tag "t@asap")
-                :order 5)
-
-         ;; Learning — study, MSc, courses
-         (:name "🎓 Learning"
-                :and (:todo ("TODO" "ONGO") :tag ("l@" "msc@"))
-                :order 6)
-
-         ;; Reading list
-         (:name "📖 Reading"
-                :tag ("t@read" "r@article" "r@book" "b@article" "b@res")
-                :order 7)
-
-         ;; Deadlines further out
-         (:name "🗓 Upcoming Deadlines"
-                :deadline t
-                :order 8)
-
-         ;; Personal errands, home, life
-         (:name "🏠 Personal & Home"
-                :tag ("h@grocery" "h@bill" "h@plan"
-                      "w@birthday" "w@anniversary")
-                :order 9)
-
-         (:name "💪 Health & Fitness"
-                :tag ("g@workout" "g@food")
-                :order 10)
-
-         ;; Accountability — what actually got done today
-         (:name "⏱ Clocked Today"
-                :log clocked
-                :order 14)
-
-         (:name "✅ Closed Today"
-                :log close
-                :order 15)
-
-         ;; Low-energy tail
-         (:name "⏳ Waiting"  :todo "WAIT" :order 20)
-         (:name "💤 Someday"  :todo "SKIP" :order 21)
-
-         ;; Discard anything unmatched — keeps agenda clean
-         (:discard (:anything t)))))
+         (:name " Today "  ; Optionally specify section name
+                :time-grid t
+                :date today
+                :order 2)
+         (:name "⏳ Waiting"  :todo "WAIT" :order 4)
+         (:name "💤 Someday"  :todo "SKIP" :order 5)            
+         ))
+      )
   #+end_src
 
 **** org-super-links
@@ -8666,8 +8750,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
   #+begin_src emacs-lisp
     (use-package telega :if d/on-foss
-      ;; :hook
-      ;; (telega-load . telega-notifications-mode)
+      :hook
+      (telega-load . telega-notifications-mode)
       ;; (telega-load . telega-appindicator-mode)
       ;; (telega-root-mode . hl-line-mode)
       :custom-face
@@ -8676,6 +8760,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       :config
       (define-key global-map (kbd "C-c t") telega-prefix-map)
       (setopt telega-chat-input-markups '("org")
+              telega-emoji-use-images nil
               )
       )
   #+end_src
@@ -8733,12 +8818,13 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
                            ("HDMI-A-1" :scale 1.5)))
       (ewm-intercept-prefixes
-       '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#"
+       '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#" "M-*"
          ("s-f" :fullscreen) ("s-l" :fullscreen) ("s-j" :fullscreen) ("s-k" :fullscreen) ("s-;" :fullscreen)
          ("s-n" :fullscreen) ("s-p" :fullscreen) ("s-<tab>" :fullscreen)
          ("<MonBrightnessUp>" :fullscreen) ("<MonBrightnessDown>" :fullscreen)
          ("<AudioRaiseVolume>" :fullscreen) ("<AudioLowerVolume>" :fullscreen)
          ("<AudioMute>" :fullscreen) ("<AudioMicMute>" :fullscreen)
+         ("s-1" :fullscreen) ("s-2" :fullscreen) ("s-3" :fullscreen)
          ("<Print>" :fullscreen))
        ) ;; (ewm--send-intercept-keys)
       (ewm-input-config ;; (ewm--send-input-config)
@@ -9023,7 +9109,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                       (buffer-string))
                   (when (string-match (rx (or "http://" "https://") (one-or-more (not (any space "]")))) selected)
                     (match-string 0 selected)))))
-      (when url (if return url (insert url)))))
+      (when url (if return url (shell-command (format "wtype %s" url))))))
 #+end_src
 
 - Show firefox history in emacs to complete and insert (why not)

@@ -13,6 +13,10 @@
 	      enableSshSupport = true;
 	      pinentry.package = pkgs.pinentry-gnome3; 
 	      sshKeys = [ "1D0F13CF9061199762A8480B520999B9E78AE837" ];
+	      defaultCacheTtl = 3600;      # 1h idle
+	      maxCacheTtlSsh = 28800;      # 8h hard ceiling, ssh
+	      defaultCacheTtlSsh = 3600;
+	      maxCacheTtl = 28800;         # 8h hard ceiling, gpg
 	    };
 	  };
 	}
@@ -37,6 +41,7 @@
 	    cacheHome = config.home.homeDirectory + "/.local/cache";
 	    userDirs = {
 	      enable = true;
+        setSessionVariables = true;
 	      createDirectories = false;
 	      documents =  "${config.home.homeDirectory}/docs";
 	      download = "${config.home.homeDirectory}/dloads";
@@ -175,32 +180,15 @@
 	  };
 	}
 	{
-		programs.emacs = let
-	    #  ewmPackage via osConfig calls skiaEmacs.pkgs.trivialBuild → uses Skia emacs
-	  # in store → no C recompile even after GC
-		  skiaEmacsBase = pkgs.emacs-git-pgtk.overrideAttrs (o: {
-		    src = pkgs.fetchgit {
-		      url = "https://codeberg.org/ezemtsov/emacs.git";
-		      rev = "f2e4808337c384fbcd76ec6392062c9976c53366";
-		      hash = "sha256-YRa2yvGW431AmAJirtWqzxNpykiL4qTYkT7qsF4D3zM=";
-		    };
-		    configureFlags = o.configureFlags ++ [ "--with-skia" ];
-		    buildInputs = o.buildInputs ++ (with pkgs; [ skia libepoxy ]);
-		    nativeBuildInputs = o.nativeBuildInputs ++ (with pkgs; [ autoconf automake ]);
-		    preConfigure = (o.preConfigure or "") + "./autogen.sh\n";
-		  });
-		  skiaEmacs = skiaEmacsBase.overrideAttrs (o: {
-		    passthru = (o.passthru or {}) // {
-		      pkgs = pkgs.emacsPackagesFor skiaEmacsBase;
-		    };
-		  });
-		in {
+	  programs.emacs = {
+	    # emacs31-pwayl from ewm's own overlay (nix/emacs.nix): emacs-git (master)
+	    # base + pwayl/skia, no GTK/pgtk/X. See core.nix nixpkgs.overlays.
 	    enable = true;
-	    package = skiaEmacs;
+	    package = pkgs.emacs31-pwayl;
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
-		    rainbow-delimiters colorful-mode
+	      rainbow-delimiters colorful-mode
 	      vertico orderless marginalia corfu cape
 	      consult embark olivetti
 	      # nerd-icons nerd-icons-completion nerd-icons-corfu nerd-icons-dired
@@ -209,13 +197,13 @@
 	      tempel eglot-tempel notmuch ol-notmuch
 	      jinx envrc ultra-scroll
 	      # aria2 transmission
-	      # ess 
+	      # ess
 	      # webfeeder engrave-faces
 	      # toc-org
 	      org-ql ox-hugo markdown-mode typst-ts-mode
 	      flycheck consult-flycheck flycheck-eglot org-re-reveal
-		    flycheck-vale ghostel elfeed ox-typst
-		    verb forge melpaPackages.mastodon melpaPackages.telega
+	      flycheck-vale ghostel elfeed ox-typst
+	      verb forge melpaPackages.mastodon melpaPackages.telega
 	      osConfig.programs.ewm.ewmPackage
 	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
 	      #   withScreencastSupport = true;
@@ -406,47 +394,6 @@
 	{
 	  programs.swayimg = {
 	    enable = true;
-	    settings = {
-	      viewer = {
-	        window = "#00000000";
-	        scale = "fit";
-	      };
-	        "keys.viewer" = {
-	          "F1" = "help";
-	          "Ctrl+h" = "help";
-	          "Ctrl+a" = "first_file";
-	          "Ctrl+e" = "last_file";
-	          "p" = "prev_file";
-	          "n" = "next_file";
-	          "Space" = "next_file";
-	          "Shift+d" = "prev_dir";
-	          "d" = "next_dir";
-	          "Shift+o" = "prev_frame";
-	          "o" = "next_frame";
-	          "c" = "skip_file";
-	          "F5" = "slideshow";
-	          "s" = "animation";
-	          "f" = "fullscreen";
-	          "Return" = "mode";
-	          "h" = "step_left 10";
-	          "l" = "step_right 10";
-	          "k" = "step_up 10";
-	          "j" = "step_down 10";
-	          "Equal" = "zoom +10";
-	          "Plus" = "zoom +10";
-	          "Minus" = "zoom -10";
-	          "Shift+w" = "zoom width";
-	          "Shift+h" = "zoom height";
-	          "bracketleft" = "rotate_left";
-	          "bracketright" = "rotate_right";
-	          "r" = "rotate_right";
-	          "Shift+r" = "rotate_left";
-	          "Shift+Delete" = "exec rm -f '%' && echo 'File removed: %'; skip_file";
-	          "m" = "flip_vertical";
-	          "Shift+m" = "flip_horizontal";
-	          "q" = "exit";
-	        };
-	    };
 	  };
 	}
 	
@@ -540,33 +487,33 @@
 	      enable = true;
 	    };
 	
-	    ssh = {
-	      enable = true;
-	      enableDefaultConfig = false;
-	      # extraOptionOverrides = {
-	      #   SetEnv = "TERM=xterm-256color";
-	      # };
-	      matchBlocks."*" = {
-	        forwardAgent = false;
-	        addKeysToAgent = "no";
-	        compression = false;
-	        serverAliveInterval = 0;
-	        serverAliveCountMax = 3;
-	        hashKnownHosts = false;
-	        userKnownHostsFile = "~/.ssh/known_hosts";
-	        controlMaster = "no";
-	        controlPath = "~/.ssh/master-%r@%n:%p";
-	        controlPersist = "no";
-	        forwardX11Trusted = true;
-	        forwardX11 = true;
-	      };
-	    };
-	
 	    fzf = {
 	      enable = true;
 	      defaultCommand = "fd --type f";
 	    };
 	
+	  };
+	}
+	{
+	  programs.ssh = {
+	    enable = true;
+	    enableDefaultConfig = false;
+	    settings."*" = {
+	      forwardAgent = false;
+	      addKeysToAgent = "yes";
+	      compression = false;
+	      serverAliveInterval = 60;
+	      serverAliveCountMax = 3;
+	      hashKnownHosts = false;
+	      userKnownHostsFile = "~/.ssh/known_hosts";
+	      controlMaster = "auto";
+	      controlPath = "~/.ssh/master-%r@%n:%p";
+	      controlPersist = "10m";
+	      forwardX11Trusted = false;
+	      forwardX11 = false;
+	      SetEnv = { TERM= "xterm-256color";};
+	      TCPKeepAlive = "yes";
+	    };
 	  };
 	}
 	{

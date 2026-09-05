@@ -42,11 +42,11 @@
     };
 
     dns-block = {
-      url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/ultimate-compressed.txt";
+      url = "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/refs/heads/main/hosts/ultimate-compressed.txt";
       flake = false;
     };
     dns-tif = {
-      url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/tif-compressed.txt";
+      url = "https://raw.githubusercontent.com/hagezi/dns-blocklists-legacy/refs/heads/main/hosts/tif-compressed.txt";
       flake = false;
     };
     dns-bpc = {

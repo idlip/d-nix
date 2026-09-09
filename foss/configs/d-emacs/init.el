@@ -195,8 +195,8 @@ The DWIM behaviour of this command is as follows:
 (savehist-mode 1)
 
 (global-set-key (kbd "C-x C-r") #'recentf)
-(setopt recentf-max-menu-items 1000
-        recentf-max-saved-items 1000)
+;; (setopt recentf-max-menu-items 1000
+;;         recentf-max-saved-items 1000)
 (recentf-mode 1)
 
 (file-name-shadow-mode 1)
@@ -430,7 +430,7 @@ The DWIM behaviour of this command is as follows:
 
 (setopt
  scroll-step 3
- scroll-margin 3
+ scroll-margin 0
  mouse-wheel-progressive-speed nil
  mouse-wheel-scroll-amount '(1 ((control) . 1)  ((shift) . 2) ((meta) . 3))
  scroll-conservatively 101
@@ -499,19 +499,10 @@ The DWIM behaviour of this command is as follows:
   (eshell-buffer-maximum-lines 10000) (eshell-history-size 10000))
 
 (use-package rio :unless d/on-droid
+  :load-path "~/try-pkg/el-rio/"
   :bind (:map project-prefix-map
               ("m" . project-rio))
   :config
-  (defun rio-yank (&optional arg)
-    "Paste the current kill into the terminal.
-With a prefix argument, choose from the kill ring."
-    (interactive "P")
-    (and rio--surface
-         (rio--paste rio--surface
-                     (if arg
-                         (read-from-kill-ring "Yank from kill-ring: ")
-                       (current-kill 0)))))
-
   (defun project-rio ()
     "start a rio terminal for project"
     (interactive)
@@ -831,8 +822,9 @@ With a prefix argument, choose from the kill ring."
 (use-package nov :mode ("\\.epub\\'" . nov-mode)
   :hook
   (nov-mode . nov-imenu-setup)
-  (nov-mode. d/reading-mode)
+  (nov-mode . d/reading-mode)
   :custom
+  (nov-text-width t)
   (nov-shr-rendering-functions '((img . nov-render-img) (title . nov-render-title))))
 
 (define-minor-mode d/reading-mode
@@ -841,6 +833,7 @@ With a prefix argument, choose from the kill ring."
   (if d/reading-mode
       (progn
         (mode-line-invisible-mode 1) (hl-line-mode -1) (blink-cursor-mode -1)
+        (olivetti-mode 1)
         (setq-local line-spacing '(0.5 . 0.5))
         (setq-local cursor-type 'bar))
     (progn
@@ -1266,7 +1259,7 @@ images."
    `(mode-line-inactive ((,c :height 0.9 :box (:line-width 5 :color ,bg-mode-line-inactive))))))
 
 (use-package olivetti :defer t :custom (olivetti-body-width 100)
-  :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode nov-mode markdown-ts-mode eww-mode))
+  :hook (org-mode Info-mode help-mode gnus-group-mode gnus-article-mode markdown-ts-mode eww-mode))
 ;; (add-hook 'olivetti-mode-hook #'variable-pitch-mode)
 
 (setopt
@@ -1343,7 +1336,7 @@ images."
 
 (use-package org-agenda :ensure nil :demand t
   :init (org-agenda nil "a") ;; open agenda as dashboard
-  :bind ( ("C-c a" . org-agenda)
+  :bind ( ("C-c a" . org-agenda) ("M-j" . org-agenda)
           (:map org-agenda-mode-map
                 ("C-x C-k" . org-agenda-exit)))
 
@@ -1400,7 +1393,7 @@ images."
 (defvar d/capture-blog-filename "")
 
 (use-package org-capture :ensure nil :after org
-  :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-s j" . org-capture)
+  :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-k" . org-capture)
           ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
   :custom
   ;; I use tempel template names here, so M-+ inserts in buffer for whole template
@@ -1658,7 +1651,7 @@ absolute path. Finally load eglot."
 (use-package ewm :defer t
   :hook
   (ewm-mode . (lambda () (interactive)
-                (start-process-shell-command "noctalia-shell" "*noctalia-shell*" "noctalia-shell")
+                (start-process-shell-command "noctalia" "*noctalia*" "noctalia")
                 ))
   (ewm-surface-mode . mode-line-invisible-mode)
   :custom
@@ -1695,7 +1688,6 @@ absolute path. Finally load eglot."
               ("s-i" . ewm-link-handler-unified) ("s-o" . ewm-handle-link)
               ("s-d" . ewm-launch))
   :config
-  (ewm-text-input--auto-disable)
   (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
   (add-to-list 'display-buffer-alist
                '((lambda (buf _)
@@ -1878,26 +1870,26 @@ absolute path. Finally load eglot."
 ;; -*- lexical-binding: t; -*-
 (with-eval-after-load 'ewm
   (pcase-dolist (`(,key . ,cmd)
-                 '(("s-x"           . "noctalia-shell ipc call sessionMenu toggle")
+                 '(("s-x"           . "noctalia msg panel-toggle session")
                    ("s-y"           . "vicinae vicinae://extensions/vicinae/clipboard/history")
                    ("s-u"           . "d-menu")
-                   ("s-b"           . "noctalia-shell ipc call controlCenter toggle")
+                   ("s-b"           . "noctalia msg panel-toggle control-center")
                    ("s-D"           . "vicinae toggle")
                    ("s-B"           . "d-bookmark")
-                   ("s-T"           . "noctalia-shell ipc call notifications toggleHistory")
-                   ("s-<f5>"        . "noctalia-shell ipc call wallpaper random")
-                   ("s-<delete>"    . "noctalia-shell ipc call plugin:screen-recorder toggle")
-                   ("C-s-p"         . "noctalia-shell ipc call sessionMenu lockAndSuspend")
-                   ("C-S-s-l"       . "noctalia-shell ipc call lockScreen lock")
+                   ("s-T"           . "noctalia msg panel-toggle notifications")
+                   ("s-<f5>"        . "noctalia msg wallpaper-random")
+                   ("s-<delete>"    . "noctalia msg plugin noctalia/screen_recorder:service all stop")
+                   ("C-s-p"         . "noctalia msg session lock-and-suspend")
+                   ("C-S-s-l"       . "noctalia msg session lock")
                    ("<print>"       . "hyprshot -m region --clipboard-only")
                    ("s-<print>"     . "hyprshot -m region")
                    ("M-<print>"     . "hyprshot -m window -m active")
                    ("C-<print>"     . "hyprshot -m output")
-                   ("<AudioRaiseVolume>"   . "noctalia-shell ipc call volume increase")
-                   ("<AudioLowerVolume>"   . "noctalia-shell ipc call volume decrease")
-                   ("<AudioMute>"          . "noctalia-shell ipc call volume muteOutput")
-                   ("<MonBrightnessUp>"    . "noctalia-shell ipc call brightness increase")
-                   ("<MonBrightnessDown>"  . "noctalia-shell ipc call brightness decrease")))
+                   ("<AudioRaiseVolume>"   . "noctalia msg volume-up")
+                   ("<AudioLowerVolume>"   . "noctalia msg down")
+                   ("<AudioMute>"          . "msg noctalia msg mute")
+                   ("<MonBrightnessUp>"    . "noctalia msg brightness-up")
+                   ("<MonBrightnessDown>"  . "noctalia msg brightness-down")))
     (define-key ewm-mode-map (kbd key)
                 (let ((c cmd)) (lambda () (interactive) (ewm-launcher--execute c 'start-process))))))
 

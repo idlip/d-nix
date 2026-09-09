@@ -164,7 +164,14 @@
 	{
 	  programs.emacs = {
 	    enable = true;
-	    package = pkgs.emacs31-pwayl;
+	    package = pkgs.emacs31-pwayl.overrideAttrs (old: {
+	      version = "31.1.0";
+	      src = pkgs.fetchgit {
+	        url = "https://codeberg.org/ezemtsov/emacs.git";
+	        rev = "7d90beee596799761af19a674a3426b56280fe7d"; # wayland-31
+	        hash = "sha256-sN2B8EqKTRL2jb/C9AP1Cw9pdqAJSLB3NrvRSKXiKFo=";
+	      };
+	    });
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
@@ -193,31 +200,31 @@
 	
 	      (melpaBuild {
 	        pname = "combobulate";
-	        version = "20250621";
+	        version = "20260723";
 	        src = pkgs.fetchFromGitHub {
 	          owner = "mickeynp";
 	          repo = "combobulate";
-	          rev = "17c71802eed2df1a6b25199784806da6763fb90c";
-	          hash = "sha256-m+06WLfHkdlMkLzP+fah3YN3rHG0H8t/iWEDSrct25E=";
+	          rev = "713bf3081f2d80cbd13ed175a808b242d9cc652d";
+	          hash = "sha256-RbEd52oz0TqbqZDYjlClQFsXFRDqGnTdYoXSgdrk2Do=";
 	        };
 	      })
-	      (melpaBuild {
-		      pname = "rio";
-		      version = "20260903";
-		      src = pkgs.fetchgit {
-	          url = "https://codeberg.org/ezemtsov/el-rio.git";
-	          rev = "refs/heads/master";
-	          hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
-		      };
-		    })
+	      # (melpaBuild {
+		    #   pname = "rio";
+		    #   version = "20260903";
+		    #   src = pkgs.fetchgit {
+	      #     url = "https://codeberg.org/ezemtsov/el-rio.git";
+	      #     rev = "refs/heads/master";
+	      #     hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
+		    #   };
+		    # })
 	      (melpaBuild {
 	        pname = "org-super-links";
-	        version = "20250621";
+	        version = "20260418";
 	        src = pkgs.fetchFromGitHub {
 	          owner = "toshism";
 	          repo = "org-super-links";
-	          rev = "ce04bd04b20c498f6deb6338aff142f312144e3b";
-	          hash = "sha256-9SGb+imKyi6J+mpBtkheOLAIpmd0E55i0BOGBT617gE=";
+	          rev = "ce53993edc0fcfb85289f3eea74d1caa4dce8b60";
+	          hash = "sha256-JbVtwQegDYKURry8CtegVHuhieYgBdbACGDB+P5/94M=";
 	        };
 	      })
 	
@@ -399,18 +406,18 @@
 	  home.packages = with pkgs; [
 	    # screenshot
 	    grim slurp
-		  libreoffice
+		  # libreoffice
 	
 	    libnotify libsixel
 	    brightnessctl
 	    wtype gtk3
 	    swayimg
-	    hyprshot gpu-screen-recorder noctalia-shell vicinae
+	    hyprshot gpu-screen-recorder noctalia-shell noctalia vicinae
 	
 	    wl-screenrec wl-mirror wlr-randr
 	    wl-clipboard-rs xwayland-satellite
 	    mupdf poppler-utils ghostscript # for doc-view
-	    uv prettier ruff just imagemagick librsvg
+	    uv prettier ruff just imagemagick librsvg claude-code
 	
 	    pavucontrol pulsemixer playerctl
 	    transmission_4-gtk

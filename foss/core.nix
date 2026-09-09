@@ -54,7 +54,7 @@
       options iwlwifi power_save=0
       options iwlwifi uapsd_disable=1
     '';
-    boot.extraModulePackages = [ config.boot.kernelPackages.ddcci-driver ];
+    # boot.extraModulePackages = [ config.boot.kernelPackages.ddcci-driver ];
     # Intel Arc GPU (Xe) + LUKS dm-snapshot
     boot.initrd.kernelModules = [ "xe" "dm-snapshot" ];
   
@@ -251,7 +251,7 @@
       overlays = [ (import inputs.emacs-overlay) inputs.ewm.overlays.default ];
     };
     nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-      "steam-unwrapped"
+      "steam-unwrapped" "claude-code"
     ];
   }
   {

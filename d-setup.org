@@ -4219,850 +4219,212 @@ Pipewire setup, just these lines enough to make sane default for it
 
 ** Noctalia settings
 - Quickshell to make WM as desktop environment
+- Updated from v4 json to simple v5 toml
 
-#+begin_src json-ts :noweb-ref noctalia :tangle ~/.config/noctalia/settings.json 
-  {
-    "appLauncher": {
-      "autoPasteClipboard": false,
-      "clipboardWatchImageCommand": "wl-paste --type image --watch cliphist store",
-      "clipboardWatchTextCommand": "wl-paste --type text --watch cliphist store",
-      "clipboardWrapText": true,
-      "customLaunchPrefix": "",
-      "customLaunchPrefixEnabled": false,
-      "density": "default",
-      "enableClipPreview": true,
-      "enableClipboardChips": true,
-      "enableClipboardHistory": false,
-      "enableClipboardSmartIcons": true,
-      "enableSessionSearch": true,
-      "enableSettingsSearch": true,
-      "enableWindowsSearch": true,
-      "iconMode": "tabler",
-      "ignoreMouseInput": false,
-      "overviewLayer": false,
-      "pinnedApps": [
-      ],
-      "position": "center",
-      "screenshotAnnotationTool": "",
-      "showCategories": true,
-      "showIconBackground": false,
-      "sortByMostUsed": true,
-      "terminalCommand": "foot -e",
-      "viewMode": "list"
-    },
-    "audio": {
-      "mprisBlacklist": [
-      ],
-      "preferredPlayer": "",
-      "spectrumFrameRate": 30,
-      "spectrumMirrored": true,
-      "visualizerType": "linear",
-      "volumeFeedback": false,
-      "volumeFeedbackSoundFile": "",
-      "volumeOverdrive": true,
-      "volumeStep": 5
-    },
-    "bar": {
-      "autoHideDelay": 500,
-      "autoShowDelay": 150,
-      "backgroundOpacity": 0.93,
-      "barType": "framed",
-      "capsuleColorKey": "none",
-      "capsuleOpacity": 1,
-      "contentPadding": 2,
-      "density": "default",
-      "displayMode": "auto_hide",
-      "enableExclusionZoneInset": true,
-      "fontScale": 1,
-      "frameRadius": 12,
-      "frameThickness": 4,
-      "hideOnOverview": false,
-      "marginHorizontal": 18,
-      "marginVertical": 2,
-      "middleClickAction": "none",
-      "middleClickCommand": "",
-      "middleClickFollowMouse": false,
-      "monitors": [
-      ],
-      "mouseWheelAction": "none",
-      "mouseWheelWrap": true,
-      "outerCorners": true,
-      "position": "top",
-      "reverseScroll": false,
-      "rightClickAction": "controlCenter",
-      "rightClickCommand": "",
-      "rightClickFollowMouse": true,
-      "screenOverrides": [
-      ],
-      "showCapsule": true,
-      "showOnWorkspaceSwitch": true,
-      "showOutline": false,
-      "useSeparateOpacity": false,
-      "widgetSpacing": 6,
-      "widgets": {
-        "center": [
-          {
-            "defaultSettings": {
-              "compactMode": false,
-              "defaultDuration": 0,
-              "iconColor": "none",
-              "textColor": "none"
-            },
-            "id": "plugin:timer"
-          },
-          {
-            "clockColor": "none",
-            "customFont": "",
-            "formatHorizontal": "HH:mm ddd, MMM dd",
-            "formatVertical": "HH mm - dd MM",
-            "id": "Clock",
-            "tooltipFormat": "HH:mm ddd, MMM dd",
-            "useCustomFont": false
-          },
-          {
-            "characterCount": 2,
-            "colorizeIcons": false,
-            "emptyColor": "secondary",
-            "enableScrollWheel": true,
-            "focusedColor": "primary",
-            "followFocusedScreen": false,
-            "fontWeight": "bold",
-            "groupedBorderOpacity": 1,
-            "hideUnoccupied": false,
-            "iconScale": 0.8,
-            "id": "Workspace",
-            "labelMode": "none",
-            "occupiedColor": "secondary",
-            "pillSize": 0.6,
-            "showApplications": false,
-            "showApplicationsHover": false,
-            "showBadge": true,
-            "showLabelsOnlyWhenOccupied": true,
-            "unfocusedIconsOpacity": 1
-          },
-          {
-            "compactMode": false,
-            "hideMode": "idle",
-            "hideWhenIdle": false,
-            "id": "MediaMini",
-            "maxWidth": 145,
-            "panelShowAlbumArt": true,
-            "scrollingMode": "hover",
-            "showAlbumArt": false,
-            "showArtistFirst": true,
-            "showProgressRing": true,
-            "showVisualizer": false,
-            "textColor": "none",
-            "useFixedWidth": false,
-            "visualizerType": "linear"
-          }
-        ],
-        "left": [
-          {
-            "colorizeSystemIcon": "none",
-            "colorizeSystemText": "none",
-            "generalTooltipText": "",
-            "hideMode": "alwaysExpanded",
-            "icon": "adjustments-code",
-            "iconPosition": "left",
-            "id": "CustomButton",
-            "ipcIdentifier": "",
-            "leftClickExec": "pkill -SIGUSR2 emacs",
-            "leftClickUpdateText": true,
-            "maxTextLength": {
-              "horizontal": 10,
-              "vertical": 10
-            },
-            "middleClickExec": "",
-            "middleClickUpdateText": false,
-            "parseJson": false,
-            "rightClickExec": "",
-            "rightClickUpdateText": false,
-            "showExecTooltip": true,
-            "showIcon": true,
-            "showTextTooltip": true,
-            "textCollapse": "",
-            "textCommand": "",
-            "textIntervalMs": 3000,
-            "textStream": false,
-            "wheelDownExec": "",
-            "wheelDownUpdateText": false,
-            "wheelExec": "",
-            "wheelMode": "unified",
-            "wheelUpExec": "",
-            "wheelUpUpdateText": false,
-            "wheelUpdateText": false
-          },
-          {
-            "compactMode": false,
-            "diskPath": "/",
-            "iconColor": "none",
-            "id": "SystemMonitor",
-            "showCpuCores": false,
-            "showCpuFreq": false,
-            "showCpuTemp": true,
-            "showCpuUsage": true,
-            "showDiskAvailable": false,
-            "showDiskUsage": false,
-            "showDiskUsageAsPercent": false,
-            "showGpuTemp": false,
-            "showLoadAverage": false,
-            "showMemoryAsPercent": false,
-            "showMemoryUsage": true,
-            "showNetworkStats": true,
-            "showSwapUsage": false,
-            "textColor": "none",
-            "useMonospaceFont": true,
-            "usePadding": false
-          },
-          {
-            "colorizeIcons": false,
-            "hideMode": "hidden",
-            "id": "ActiveWindow",
-            "maxWidth": 145,
-            "scrollingMode": "hover",
-            "showIcon": true,
-            "showText": true,
-            "textColor": "none",
-            "useFixedWidth": false
-          }
-        ],
-        "right": [
-          {
-            "defaultSettings": {
-              "activeColor": "primary",
-              "hideInactive": false,
-              "inactiveColor": "none",
-              "removeMargins": false
-            },
-            "id": "plugin:privacy-indicator"
-          },
-          {
-            "colorizeSystemIcon": "none",
-            "colorizeSystemText": "none",
-            "generalTooltipText": "",
-            "hideMode": "alwaysExpanded",
-            "icon": "camera-plus",
-            "iconPosition": "left",
-            "id": "CustomButton",
-            "ipcIdentifier": "",
-            "leftClickExec": "hyprshot -m region",
-            "leftClickUpdateText": false,
-            "maxTextLength": {
-              "horizontal": 10,
-              "vertical": 10
-            },
-            "middleClickExec": "",
-            "middleClickUpdateText": false,
-            "parseJson": false,
-            "rightClickExec": "hyprshot -m region --clipboard-only",
-            "rightClickUpdateText": false,
-            "showExecTooltip": true,
-            "showIcon": true,
-            "showTextTooltip": true,
-            "textCollapse": "",
-            "textCommand": "",
-            "textIntervalMs": 3000,
-            "textStream": false,
-            "wheelDownExec": "",
-            "wheelDownUpdateText": false,
-            "wheelExec": "",
-            "wheelMode": "unified",
-            "wheelUpExec": "",
-            "wheelUpUpdateText": false,
-            "wheelUpdateText": false
-          },
-          {
-            "defaultSettings": {
-              "audioCodec": "opus",
-              "audioSource": "default_output",
-              "colorRange": "limited",
-              "copyToClipboard": false,
-              "directory": "",
-              "filenamePattern": "recording_yyyyMMdd_HHmmss",
-              "frameRate": "60",
-              "quality": "very_high",
-              "resolution": "original",
-              "showCursor": true,
-              "videoCodec": "h264",
-              "videoSource": "portal"
-            },
-            "id": "plugin:screen-recorder"
-          },
-          {
-            "blacklist": [
-            ],
-            "chevronColor": "none",
-            "colorizeIcons": false,
-            "drawerEnabled": true,
-            "hidePassive": false,
-            "id": "Tray",
-            "pinned": [
-            ]
-          },
-          {
-            "hideWhenZero": false,
-            "hideWhenZeroUnread": false,
-            "iconColor": "none",
-            "id": "NotificationHistory",
-            "showUnreadBadge": true,
-            "unreadBadgeColor": "primary"
-          },
-          {
-            "displayMode": "onhover",
-            "iconColor": "none",
-            "id": "Network",
-            "textColor": "none"
-          },
-          {
-            "deviceNativePath": "BAT0",
-            "displayMode": "icon-always",
-            "hideIfIdle": false,
-            "hideIfNotDetected": true,
-            "id": "Battery",
-            "showNoctaliaPerformance": true,
-            "showPowerProfiles": true
-          },
-          {
-            "displayMode": "onhover",
-            "iconColor": "none",
-            "id": "Volume",
-            "middleClickCommand": "pwvucontrol || pavucontrol",
-            "textColor": "none"
-          },
-          {
-            "applyToAllMonitors": false,
-            "displayMode": "onhover",
-            "iconColor": "none",
-            "id": "Brightness",
-            "textColor": "none"
-          },
-          {
-            "colorizeDistroLogo": false,
-            "colorizeSystemIcon": "primary",
-            "colorizeSystemText": "none",
-            "customIconPath": "",
-            "enableColorization": true,
-            "icon": "noctalia",
-            "id": "ControlCenter",
-            "useDistroLogo": true
-          }
-        ]
-      }
-    },
-    "brightness": {
-      "backlightDeviceMappings": [
-      ],
-      "brightnessStep": 5,
-      "enableDdcSupport": true,
-      "enforceMinimum": true
-    },
-    "calendar": {
-      "cards": [
-        {
-          "enabled": true,
-          "id": "calendar-header-card"
-        },
-        {
-          "enabled": true,
-          "id": "calendar-month-card"
-        },
-        {
-          "enabled": true,
-          "id": "weather-card"
-        }
-      ]
-    },
-    "colorSchemes": {
-      "darkMode": true,
-      "generationMethod": "tonal-spot",
-      "manualSunrise": "06:30",
-      "manualSunset": "18:30",
-      "monitorForColors": "",
-      "predefinedScheme": "Kanagawa",
-      "schedulingMode": "off",
-      "syncGsettings": true,
-      "useWallpaperColors": true
-    },
-    "controlCenter": {
-      "cards": [
-        {
-          "enabled": true,
-          "id": "profile-card"
-        },
-        {
-          "enabled": true,
-          "id": "shortcuts-card"
-        },
-        {
-          "enabled": true,
-          "id": "audio-card"
-        },
-        {
-          "enabled": false,
-          "id": "brightness-card"
-        },
-        {
-          "enabled": true,
-          "id": "weather-card"
-        },
-        {
-          "enabled": true,
-          "id": "media-sysmon-card"
-        }
-      ],
-      "diskPath": "/",
-      "position": "center",
-      "shortcuts": {
-        "left": [
-          {
-            "id": "Network"
-          },
-          {
-            "id": "Bluetooth"
-          },
-          {
-            "id": "WallpaperSelector"
-          },
-          {
-            "defaultSettings": {
-              "audioCodec": "opus",
-              "audioSource": "default_output",
-              "colorRange": "limited",
-              "copyToClipboard": false,
-              "directory": "",
-              "filenamePattern": "recording_yyyyMMdd_HHmmss",
-              "frameRate": "60",
-              "hideInactive": false,
-              "iconColor": "none",
-              "quality": "very_high",
-              "resolution": "original",
-              "showCursor": true,
-              "videoCodec": "h264",
-              "videoSource": "portal"
-            },
-            "id": "plugin:screen-recorder"
-          }
-        ],
-        "right": [
-          {
-            "id": "Notifications"
-          },
-          {
-            "id": "PowerProfile"
-          },
-          {
-            "id": "KeepAwake"
-          },
-          {
-            "id": "NightLight"
-          }
-        ]
-      }
-    },
-    "desktopWidgets": {
-      "enabled": false,
-      "gridSnap": false,
-      "gridSnapScale": false,
-      "monitorWidgets": [
-      ],
-      "overviewEnabled": true
-    },
-    "dock": {
-      "animationSpeed": 1,
-      "backgroundOpacity": 1,
-      "colorizeIcons": false,
-      "deadOpacity": 0.6,
-      "displayMode": "auto_hide",
-      "dockType": "floating",
-      "enabled": false,
-      "floatingRatio": 1,
-      "groupApps": false,
-      "groupClickAction": "cycle",
-      "groupContextMenuMode": "extended",
-      "groupIndicatorStyle": "dots",
-      "inactiveIndicators": false,
-      "indicatorColor": "primary",
-      "indicatorOpacity": 0.6,
-      "indicatorThickness": 3,
-      "launcherIcon": "",
-      "launcherIconColor": "none",
-      "launcherPosition": "end",
-      "launcherUseDistroLogo": false,
-      "monitors": [
-      ],
-      "onlySameOutput": true,
-      "pinnedApps": [
-      ],
-      "pinnedStatic": false,
-      "position": "bottom",
-      "showDockIndicator": false,
-      "showLauncherIcon": false,
-      "sitOnFrame": false,
-      "size": 1
-    },
-    "general": {
-      "allowPanelsOnScreenWithoutBar": true,
-      "allowPasswordWithFprintd": false,
-      "animationDisabled": false,
-      "animationSpeed": 1,
-      "autoStartAuth": false,
-      "avatarImage": "/home/dev/media/pics/wp6489081-anime-ps4-luffy-wallpapers.jpg",
-      "boxRadiusRatio": 1,
-      "clockFormat": "hh\\nmm",
-      "clockStyle": "custom",
-      "compactLockScreen": false,
-      "dimmerOpacity": 0.7000000000000001,
-      "enableBlurBehind": true,
-      "enableLockScreenCountdown": true,
-      "enableLockScreenMediaControls": false,
-      "enableShadows": true,
-      "forceBlackScreenCorners": false,
-      "iRadiusRatio": 1,
-      "keybinds": {
-        "keyDown": [
-          "Down",
-          "Ctrl+N"
-        ],
-        "keyEnter": [
-          "Return",
-          "Enter"
-        ],
-        "keyEscape": [
-          "Esc",
-          "Ctrl+G"
-        ],
-        "keyLeft": [
-          "Left",
-          "Ctrl+B"
-        ],
-        "keyRemove": [
-          "Del",
-          "Ctrl+D"
-        ],
-        "keyRight": [
-          "Right",
-          "Ctrl+F"
-        ],
-        "keyUp": [
-          "Up",
-          "Ctrl+P"
-        ]
-      },
-      "language": "",
-      "lockOnSuspend": true,
-      "lockScreenAnimations": false,
-      "lockScreenBlur": 0.1,
-      "lockScreenCountdownDuration": 10000,
-      "lockScreenMonitors": [
-      ],
-      "lockScreenTint": 0,
-      "passwordChars": false,
-      "radiusRatio": 1,
-      "reverseScroll": false,
-      "scaleRatio": 1,
-      "screenRadiusRatio": 1,
-      "shadowDirection": "bottom_right",
-      "shadowOffsetX": 2,
-      "shadowOffsetY": 3,
-      "showChangelogOnStartup": true,
-      "showHibernateOnLockScreen": false,
-      "showScreenCorners": false,
-      "showSessionButtonsOnLockScreen": true,
-      "smoothScrollEnabled": true,
-      "telemetryEnabled": false
-    },
-    "hooks": {
-      "colorGeneration": "",
-      "darkModeChange": "",
-      "enabled": false,
-      "performanceModeDisabled": "",
-      "performanceModeEnabled": "",
-      "screenLock": "",
-      "screenUnlock": "",
-      "session": "",
-      "startup": "",
-      "wallpaperChange": ""
-    },
-    "idle": {
-      "customCommands": "[]",
-      "enabled": true,
-      "fadeDuration": 5,
-      "lockCommand": "loginctl lock-session",
-      "lockTimeout": 200,
-      "resumeLockCommand": "",
-      "resumeScreenOffCommand": "brightnessctl -r",
-      "resumeSuspendCommand": "",
-      "screenOffCommand": "brightnessctl -s set 5%",
-      "screenOffTimeout": 150,
-      "suspendCommand": "systemctl suspend",
-      "suspendTimeout": 1000
-    },
-    "location": {
-      "analogClockInCalendar": false,
-      "autoLocate": false,
-      "firstDayOfWeek": -1,
-      "hideWeatherCityName": false,
-      "hideWeatherTimezone": false,
-      "name": "Bengaluru",
-      "showCalendarEvents": true,
-      "showCalendarWeather": true,
-      "showWeekNumberInCalendar": false,
-      "use12hourFormat": false,
-      "useFahrenheit": false,
-      "weatherEnabled": true,
-      "weatherShowEffects": true,
-      "weatherTaliaMascotAlways": false
-    },
-    "network": {
-      "bluetoothAutoConnect": true,
-      "bluetoothDetailsViewMode": "grid",
-      "bluetoothHideUnnamedDevices": false,
-      "bluetoothRssiPollIntervalMs": 10000,
-      "bluetoothRssiPollingEnabled": false,
-      "disableDiscoverability": false,
-      "networkPanelView": "wifi",
-      "wifiDetailsViewMode": "grid"
-    },
-    "nightLight": {
-      "autoSchedule": true,
-      "dayTemp": "6500",
-      "enabled": true,
-      "forced": false,
-      "manualSunrise": "06:30",
-      "manualSunset": "18:30",
-      "nightTemp": "4000"
-    },
-    "noctaliaPerformance": {
-      "disableDesktopWidgets": true,
-      "disableWallpaper": true
-    },
-    "notifications": {
-      "backgroundOpacity": 1,
-      "clearDismissed": true,
-      "criticalUrgencyDuration": 100,
-      "density": "default",
-      "enableBatteryToast": true,
-      "enableKeyboardLayoutToast": true,
-      "enableMarkdown": true,
-      "enableMediaToast": false,
-      "enabled": true,
-      "location": "top_right",
-      "lowUrgencyDuration": 15,
-      "monitors": [
-      ],
-      "normalUrgencyDuration": 30,
-      "overlayLayer": true,
-      "respectExpireTimeout": false,
-      "saveToHistory": {
-        "critical": true,
-        "low": true,
-        "normal": true
-      },
-      "sounds": {
-        "criticalSoundFile": "",
-        "enabled": true,
-        "excludedApps": "discord,firefox,chrome,chromium,edge",
-        "lowSoundFile": "",
-        "normalSoundFile": "",
-        "separateSounds": true,
-        "volume": 0.5
-      }
-    },
-    "osd": {
-      "autoHideMs": 2000,
-      "backgroundOpacity": 1,
-      "enabled": true,
-      "enabledTypes": [
-        0,
-        1,
-        2,
-        null
-      ],
-      "location": "top_right",
-      "monitors": [
-      ],
-      "overlayLayer": true
-    },
-    "plugins": {
-      "autoUpdate": false,
-      "notifyUpdates": true
-    },
-    "sessionMenu": {
-      "countdownDuration": 10000,
-      "enableCountdown": true,
-      "largeButtonsLayout": "grid",
-      "largeButtonsStyle": true,
-      "position": "center",
-      "powerOptions": [
-        {
-          "action": "lock",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "1"
-        },
-        {
-          "action": "suspend",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "2"
-        },
-        {
-          "action": "hibernate",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "3"
-        },
-        {
-          "action": "reboot",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "4"
-        },
-        {
-          "action": "logout",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "5"
-        },
-        {
-          "action": "shutdown",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "6"
-        },
-        {
-          "action": "userspaceReboot",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": false,
-          "keybind": ""
-        },
-        {
-          "action": "rebootToUefi",
-          "command": "",
-          "countdownEnabled": true,
-          "enabled": true,
-          "keybind": "7"
-        }
-      ],
-      "showHeader": true,
-      "showKeybinds": true
-    },
-    "settingsVersion": 59,
-    "systemMonitor": {
-      "batteryCriticalThreshold": 20,
-      "batteryWarningThreshold": 40,
-      "cpuCriticalThreshold": 80,
-      "cpuWarningThreshold": 70,
-      "criticalColor": "",
-      "diskAvailCriticalThreshold": 10,
-      "diskAvailWarningThreshold": 20,
-      "diskCriticalThreshold": 90,
-      "diskWarningThreshold": 80,
-      "enableDgpuMonitoring": false,
-      "externalMonitor": "resources || missioncenter || jdsystemmonitor || corestats || system-monitoring-center || gnome-system-monitor || plasma-systemmonitor || mate-system-monitor || ukui-system-monitor || deepin-system-monitor || pantheon-system-monitor",
-      "gpuCriticalThreshold": 90,
-      "gpuWarningThreshold": 80,
-      "memCriticalThreshold": 90,
-      "memWarningThreshold": 60,
-      "swapCriticalThreshold": 90,
-      "swapWarningThreshold": 80,
-      "tempCriticalThreshold": 90,
-      "tempWarningThreshold": 70,
-      "useCustomColors": false,
-      "warningColor": ""
-    },
-    "templates": {
-      "activeTemplates": [
-        {
-          "enabled": true,
-          "id": "qt"
-        },
-        {
-          "enabled": true,
-          "id": "vicinae"
-        },
-        {
-          "enabled": true,
-          "id": "code"
-        },
-        {
-          "enabled": true,
-          "id": "niri"
-        },
-        {
-          "enabled": true,
-          "id": "mango"
-        }
-      ],
-      "enableUserTheming": true
-    },
-    "ui": {
-      "boxBorderEnabled": false,
-      "fontDefault": "Code D Haki",
-      "fontDefaultScale": 1,
-      "fontFixed": "Code D OnePiece",
-      "fontFixedScale": 1,
-      "panelBackgroundOpacity": 0.92,
-      "panelsAttachedToBar": true,
-      "scrollbarAlwaysVisible": true,
-      "settingsPanelMode": "window",
-      "settingsPanelSideBarCardStyle": false,
-      "tooltipsEnabled": true,
-      "translucentWidgets": false
-    },
-    "wallpaper": {
-      "automationEnabled": true,
-      "directory": "/home/dev/d-git/d-wallpapers/walls/",
-      "enableMultiMonitorDirectories": false,
-      "enabled": true,
-      "favorites": [
-      ],
-      "fillColor": "#000000",
-      "fillMode": "crop",
-      "hideWallpaperFilenames": false,
-      "linkLightAndDarkWallpapers": true,
-      "monitorDirectories": [
-      ],
-      "overviewBlur": 0.4,
-      "overviewEnabled": false,
-      "overviewTint": 0.6,
-      "panelPosition": "follow_bar",
-      "randomIntervalSec": 1800,
-      "setWallpaperOnAllMonitors": true,
-      "showHiddenFiles": false,
-      "skipStartupTransition": false,
-      "solidColor": "#1a1a2e",
-      "sortOrder": "date_asc",
-      "transitionDuration": 1500,
-      "transitionEdgeSmoothness": 0.05,
-      "transitionType": [
-        "random"
-      ],
-      "useOriginalImages": false,
-      "useSolidColor": false,
-      "useWallhaven": false,
-      "viewMode": "browse",
-      "wallhavenApiKey": "",
-      "wallhavenCategories": "111",
-      "wallhavenOrder": "desc",
-      "wallhavenPurity": "100",
-      "wallhavenQuery": "",
-      "wallhavenRatios": "",
-      "wallhavenResolutionHeight": "",
-      "wallhavenResolutionMode": "atleast",
-      "wallhavenResolutionWidth": "",
-      "wallhavenSorting": "relevance",
-      "wallpaperChangeMode": "random"
-    }
-  }
+#+begin_src toml-ts :noweb-ref noctalia :tangle ~/.config/noctalia/config.toml 
+  [audio]
+  enable_overdrive = true
+
+  [bar.default]
+  auto_hide = true
+  capsule = true
+  capsule_padding = 12.0
+  center = [ "clock", "media", "ambient-sounds", "control-center" ]
+  end = [ "tray", "notifications", "clipboard", "battery", "network", "volume", "brightness", "GetEmacs", "session" ]
+  font_family = "Code D Haki"
+  margin_ends = 0
+  padding = 16
+  reserve_space = false
+  scale = 0.90000000596046448
+  start = [ "launcher", "wallpaper", "workspaces", "bar", "recorder", "screenshot" ]
+  thickness = 33
+  widget_spacing = 1
+
+      [[bar.default.capsule_group]]
+        accordion = false
+        accordion_direction = "end"
+        enabled = true
+        fill = "surface_variant"
+        id = "g1"
+        members = [ "volume", "brightness" ]
+        opacity = 1.0
+        padding = 4.0
+
+  [battery]
+  warning_threshold = 40
+
+  [config]
+
+  [desktop_widgets]
+  schema_version = 2
+  widget_order = []
+
+      [desktop_widgets.grid]
+      cell_size = 16
+      major_interval = 4
+      visible = true
+
+      [desktop_widgets.widget]
+
+  [keybinds]
+  down = [ "Down", "Ctrl+n" ]
+  left = [ "Left", "Ctrl+b" ]
+  up = [ "Up", "Ctrl+p" ]
+
+  [location]
+  address = "Bangalore"
+  sunrise = "09:00"
+  sunset = "18:00"
+
+  [lockscreen]
+  blurred_desktop = true
+
+  [lockscreen_widgets]
+  enabled = false
+  schema_version = 2
+  widget_order = [ "lockscreen-login-box@eDP-1" ]
+
+      [lockscreen_widgets.grid]
+      cell_size = 16
+      major_interval = 4
+      visible = true
+
+      [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1"]
+      box_height = 196.0
+      box_width = 810.0
+      cx = 1280.0
+      cy = 1258.0
+      output = "HDMI-A-1"
+      placement_height = 1440.0
+      placement_width = 2560.0
+      rotation = 0.0
+      type = "login_box"
+
+          [lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-1".settings]
+          background_color = "surface_variant"
+          background_opacity = 0.88
+          background_radius = 12.0
+          center_password_text = false
+          input_opacity = 1.0
+          input_radius = 6.0
+          layout = "regular"
+          show_caps_lock = true
+          show_keyboard_layout = true
+          show_login_button = true
+          show_media = true
+          show_session_buttons = true
+          show_unlock_hint = true
+          show_weather = true
+
+      [lockscreen_widgets.widget."lockscreen-login-box@eDP-1"]
+      box_height = 196.0
+      box_width = 810.0
+      cx = 768.0
+      cy = 778.0
+      output = "eDP-1"
+      placement_height = 960.0
+      placement_width = 1536.0
+      rotation = 0.0
+      type = "login_box"
+
+          [lockscreen_widgets.widget."lockscreen-login-box@eDP-1".settings]
+          background_color = "surface_variant"
+          background_opacity = 0.88
+          background_radius = 12.0
+          center_password_text = false
+          input_opacity = 1.0
+          input_radius = 6.0
+          layout = "regular"
+          show_caps_lock = true
+          show_keyboard_layout = true
+          show_login_button = true
+          show_media = true
+          show_session_buttons = true
+          show_unlock_hint = true
+          show_weather = true
+
+  [nightlight]
+  enabled = true
+
+  [notification]
+  background_opacity = 1.0
+  layer = "overlay"
+  scale = 1.0
+
+  [plugin_settings."noctalia/screen_recorder"]
+  color_range = "full"
+  copy_to_clipboard = true
+  directory = "/home/dev/media/stream"
+
+  [plugins]
+  enabled = [
+    "reaperhound/ambient-sounds",
+    "oldirtty/color_picker",
+    "noctalia/kaomoji",
+    "noctalia/screen_recorder",
+    "icefish/phone-connect",
+    "thepunkoff/pomodoro",
+    "noctalia/timer"
+  ]
+
+  [shell.panel]
+  clipboard_position = "auto"
+  control_center_placement = "floating"
+  transparency_mode = "solid"
+
+  [shell.screenshot]
+  confirm_region = true
+  remember_last_region = true
+  show_cursor = true
+
+  [templates.glide]
+  input_path = "~/.config/noctalia/templates/glide.ts"
+  output_path = "~/.config/glide/theme.ts"
+
+  [theme]
+  source = "wallpaper"
+  wallpaper_scheme = "m3-tonal-spot"
+
+      [theme.templates]
+      builtin_ids = [ "mango", "starship" ]
+
+  [wallpaper]
+  directory = "/home/dev/d-git/d-wallpapers/walls/mix-walls"
+
+      [wallpaper.default]
+      path = "/nix/store/4pgn2km2bkrwblhdg60vnyw0gxqgca2z-noctalia-5.0.0-beta.8/share/noctalia/assets/noctalia-wallpaper.png"
+
+      [wallpaper.last]
+      path = "/nix/store/4pgn2km2bkrwblhdg60vnyw0gxqgca2z-noctalia-5.0.0-beta.8/share/noctalia/assets/noctalia-wallpaper.png"
+
+  [weather]
+  refresh_minutes = 70
+
+  [widget.GetEmacs]
+  glyph = "adjustments-code"
+  type = "custom_button"
+
+      [widget.GetEmacs.actions]
+      left = "exec pkill -SIGUSR2 emacs"
+      right = "notification-clear-active"
+
+  [widget.ambient-sounds]
+  type = "reaperhound/ambient-sounds:ambient-sounds"
+
+  [widget.bar]
+  type = "icefish/phone-connect:bar"
+
+  [widget.brightness]
+  show_label = false
+
+  [widget.network]
+  show_label = false
+
+  [widget.recorder]
+  type = "noctalia/screen_recorder:recorder"
+
+  [widget.volume]
+  show_label = false
 #+end_src
 
 

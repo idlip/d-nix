@@ -164,14 +164,7 @@
 	{
 	  programs.emacs = {
 	    enable = true;
-	    package = pkgs.emacs31-pwayl.overrideAttrs (old: {
-	      version = "31.1.0";
-	      src = pkgs.fetchgit {
-	        url = "https://codeberg.org/ezemtsov/emacs.git";
-	        rev = "7d90beee596799761af19a674a3426b56280fe7d"; # wayland-31
-	        hash = "sha256-sN2B8EqKTRL2jb/C9AP1Cw9pdqAJSLB3NrvRSKXiKFo=";
-	      };
-	    });
+	    package = pkgs.emacs31-pwayl;
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
@@ -389,6 +382,7 @@
 	{
 	  programs.swayimg = {
 	    enable = true;
+		  package = pkgs.callPackage ../package.nix { };
 	  };
 	}
 	
@@ -411,18 +405,16 @@
 	    libnotify libsixel
 	    brightnessctl
 	    wtype gtk3
-	    swayimg
-	    hyprshot gpu-screen-recorder noctalia-shell noctalia vicinae
+	    gpu-screen-recorder noctalia vicinae
 	
-	    wl-screenrec wl-mirror wlr-randr
+	    # wl-screenrec wlr-randr
+	    wl-mirror
 	    wl-clipboard-rs xwayland-satellite
 	    mupdf poppler-utils ghostscript # for doc-view
 	    uv prettier ruff just imagemagick librsvg claude-code
 	
 	    pavucontrol pulsemixer playerctl
-	    transmission_4-gtk
-	
-	    mpc ani-cli
+	    transmission_4-gtk mpc
 	  ];
 	}
 	{
@@ -655,7 +647,7 @@
 	
 	  home = with pkgs;
 	    let
-	      mySpells = aspellWithDicts (dicts: with dicts; [ en en-computers ]);
+	      mySpells = aspellWithDicts (dicts: with dicts; [ en ]);
 	    in
 	      {
 	        file.".aspell.conf".text = ''

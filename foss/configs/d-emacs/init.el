@@ -78,7 +78,7 @@ The DWIM behaviour of this command is as follows:
  standard-indent 4)
 (global-so-long-mode 1)
 (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-(modify-all-frames-parameters '((alpha-background . 100) (window-right-divider-width . 10)))
+(modify-all-frames-parameters '((alpha-background . 85) (blur-background . t) (window-right-divider-width . 10)))
 (window-divider-mode 1)
 
 (dolist (cmd '(narrow-to-region
@@ -195,8 +195,8 @@ The DWIM behaviour of this command is as follows:
 (savehist-mode 1)
 
 (global-set-key (kbd "C-x C-r") #'recentf)
-;; (setopt recentf-max-menu-items 1000
-;;         recentf-max-saved-items 1000)
+(setopt recentf-max-menu-items 1000
+        recentf-max-saved-items 1000)
 (recentf-mode 1)
 
 (file-name-shadow-mode 1)
@@ -498,7 +498,7 @@ The DWIM behaviour of this command is as follows:
   :custom
   (eshell-buffer-maximum-lines 10000) (eshell-history-size 10000))
 
-(use-package rio :unless d/on-droid
+(use-package rio :unless d/on-droid :demand t
   :load-path "~/try-pkg/el-rio/"
   :bind (:map project-prefix-map
               ("m" . project-rio))
@@ -1268,7 +1268,8 @@ images."
                            tab-bar-format-tabs-groups tab-bar-separator
                            tab-bar-format-align-right
                            )
- tab-bar-auto-width-max nil
+ ;; tab-bar-auto-width-max nil
+ tab-bar-show 1
  tab-bar-close-button-show nil)
 (tab-bar-mode t) (tab-bar-history-mode 1)
 ;; (global-tab-line-mode 1)
@@ -1661,7 +1662,7 @@ absolute path. Finally load eglot."
   (ewm-intercept-prefixes
    '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#" "M-*"
      ("s-f" :fullscreen) ("s-l" :fullscreen) ("s-j" :fullscreen) ("s-k" :fullscreen) ("s-;" :fullscreen)
-     ("s-n" :fullscreen) ("s-p" :fullscreen) ("s-<tab>" :fullscreen)
+     ("s-n" :fullscreen) ("s-p" :fullscreen) ("s-P" :fullscreen) ("s-<tab>" :fullscreen)
      ("<MonBrightnessUp>" :fullscreen) ("<MonBrightnessDown>" :fullscreen)
      ("<AudioRaiseVolume>" :fullscreen) ("<AudioLowerVolume>" :fullscreen)
      ("<AudioMute>" :fullscreen) ("<AudioMicMute>" :fullscreen)
@@ -1675,41 +1676,101 @@ absolute path. Finally load eglot."
                 :xkb-layouts "us" :xkb-options "ctrl:nocaps")
      (trackpoint :accel-speed 0.5)))
   (ewm-idle 200)
-  (ewm-focus-follows-mouse t) (mouse-autoselect-window t)
+  (ewm-focus-follows-mouse t) (mouse-autoselect-window t) (ewm-mouse-follows-focus nil)
   (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
   (ewm-unfocused-alpha 0.8)
   :bind (:map ewm-mode-map
-              ("s-<tab>" . tab-next) ("s-S-<tab>" . tab-previous)
+              ("s-<tab>" . tab-next)
               ("s-n" . tab-next) ("s-p" . tab-previous)
               ("s-j" . next-buffer) ("s-k" . previous-buffer)
               ("s-l" . ewm-frame-right) ("s-h" . ewm-frame-left)
+              ("s-z" . d/ewm-scratch-toggle)
               ("C-x C-c" . nil) ("s-E" . nil)
               ("s-w" . d/insert-bookmark-link) ("s-W" . d/firefox-history-insert) ("s-`" . d/insert-icon)
               ("s-i" . ewm-link-handler-unified) ("s-o" . ewm-handle-link)
-              ("s-d" . ewm-launch))
+              ("s-d" . ewm-launch)
+              ("<swipe-4-down>" . ewm-screenshot) ("s-<swipe-3-down>" . ewm-floating-toggle)
+              )
   :config
   (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
+  (ewm--define-action ewm-screenshot
+    (spawn :command ("noctalia" "msg" "screenshot-region"))
+    "Take screenshot using noctalia.")
   (add-to-list 'display-buffer-alist
-               '((lambda (buf _)
-                   (with-current-buffer buf
-                     (and (bound-and-true-p ewm-surface-app)
-                          (member ewm-surface-app '("mpv")))))
-                 (display-buffer-reuse-mode-window display-buffer-at-bottom)
-                 (dedicated . t)
-                 (window-height . 0.3)
-                 (window-parameters . ((mode-line-format . none)))
-                 (post-command-select-window . t)))
+               `(,(ewm-surface-match :app "mpv") ewm-display-buffer-floating
+                 (ewm-size . (500 . 200))))
+  (add-to-list 'display-buffer-alist
+               '("\\`\\*ewm-edit "
+                 (ewm-display-buffer-floating)
+                 (ewm-size . (700 . 300))))
+
+  (defun d/ewm-scratch-toggle ()
+    "Toggle scratch buffer as scratch frame."
+    (interactive)
+    (let* ((buf (get-buffer-create "*scratch*"))
+           (win (get-buffer-window buf t))
+           (frame (and win (window-frame win))))
+      (if (and frame (frame-parameter frame 'ewm-floating))
+          (progn
+            (select-frame frame)
+            (delete-frame frame t))
+        (let* ((area (frame-monitor-workarea))
+               (w 700) (h 300))
+          (pop-to-buffer
+           buf
+           `(ewm-display-buffer-floating
+             (ewm-output . ,(frame-parameter nil 'ewm-output))
+             (ewm-size . (,w . ,h))
+             (ewm-position . (,(/ (- (nth 2 area) w) 2) . ,(/ (- (nth 3 area) h) 2)))))))))
   )
 
 ;;; Unified launcher with PATH executables + .desktop actions
-(declare-function ewm-list-xdg-apps "ewm-core")
+(require 'ewm-commands)
 
 (defvar ewm-launcher-cache nil "Cache of (display-string . command) pairs.")
 
+(defvar ewm-launcher-use-systemd-scope t
+  "When non-nil, a `start-process launch runs inside its own systemd --user
+scope under app.slice, instead of as a plain child of Emacs. This gives
+each launched app independent resource accounting and OOM targeting
+(see https://systemd.io/DESKTOP_ENVIRONMENTS/), rather than every app
+you launch sharing Emacs's own cgroup. `--scope' (not `--service') is
+used deliberately: a scope execs as a child of `systemd-run' itself, so
+it inherits the calling environment, XDG_ACTIVATION_TOKEN included, with
+no need for `--setenv'; a `--service' unit goes through the systemd user
+manager instead and would need that spelled out explicitly.
+
+To inspect or manage a launched app:
+
+    systemctl --user list-units 'app-ewm-*.scope'   # list what is running
+    systemctl --user status app-ewm-firefox-123456.scope
+    systemd-cgtop --user                            # live per-scope CPU/IO/mem
+    systemctl --user kill app-ewm-firefox-123456.scope
+
+Set to nil to fall back to a plain, unscoped `start-process'.")
+
+(defun ewm-launcher--systemd-unit-name (cmd)
+  "Build a scope unit name for CMD, identified by its first word.
+Follows the app[-<launcher>]-<ApplicationID>[-<RANDOM>].scope convention
+from https://systemd.io/DESKTOP_ENVIRONMENTS/."
+  (let* ((program (file-name-nondirectory (car (split-string cmd))))
+         (slug (replace-regexp-in-string "[^A-Za-z0-9_.-]+" "-" program)))
+    (format "app-ewm-%s-%d.scope" slug (random 1000000))))
+
 (defun ewm-launcher--execute (cmd method)
-  "Execute CMD using METHOD."
+  "Execute CMD using METHOD.
+A `start-process launch runs scoped under systemd when
+`ewm-launcher-use-systemd-scope' is non-nil; every other method runs CMD
+directly, since those need its output back synchronously."
   (pcase method
-    ('start-process      (start-process-shell-command cmd nil cmd))
+    ('start-process
+     (if ewm-launcher-use-systemd-scope
+         (start-process "ewm-launch" nil
+                        "systemd-run" "--user" "--scope" "--quiet"
+                        "--slice=app.slice"
+                        (concat "--unit=" (ewm-launcher--systemd-unit-name cmd))
+                        "--" "sh" "-c" cmd)
+       (start-process-shell-command cmd nil cmd)))
     ('call-process       (call-process-shell-command cmd))
     ('async-shell-buffer (async-shell-command cmd))
     ('output-echo        (message "%s" (string-trim (shell-command-to-string cmd))))
@@ -1767,7 +1828,7 @@ absolute path. Finally load eglot."
           (push (cons label cmd) entries))))
     ;; Desktop Actions from .desktop files
     (dolist (dir (mapcar (lambda (d) (expand-file-name "applications" d)) (xdg-data-dirs)))
-      (dolist (file (when (file-directory-p dir) (directory-files dir t "\\.desktop$"))) 
+      (dolist (file (when (file-directory-p dir) (directory-files dir t "\\.desktop$")))
         (dolist (action (ewm-launcher--desktop-actions file))
           (unless (member (car action) seen)
             (push (car action) seen)
@@ -1876,22 +1937,51 @@ absolute path. Finally load eglot."
                    ("s-b"           . "noctalia msg panel-toggle control-center")
                    ("s-D"           . "vicinae toggle")
                    ("s-B"           . "d-bookmark")
-                   ("s-T"           . "noctalia msg panel-toggle notifications")
+                   ("s-T"           . "noctalia msg panel-toggle control-center notifications")
                    ("s-<f5>"        . "noctalia msg wallpaper-random")
                    ("s-<delete>"    . "noctalia msg plugin noctalia/screen_recorder:service all stop")
                    ("C-s-p"         . "noctalia msg session lock-and-suspend")
+                   ("s-P"         . "noctalia msg screenshot-fullscreen")
                    ("C-S-s-l"       . "noctalia msg session lock")
-                   ("<print>"       . "hyprshot -m region --clipboard-only")
-                   ("s-<print>"     . "hyprshot -m region")
-                   ("M-<print>"     . "hyprshot -m window -m active")
-                   ("C-<print>"     . "hyprshot -m output")
+                   ("<print>"       . "noctalia msg screenshot-region")
+                   ("s-<print>"     . "noctalia msg screenshot-region")
+                   ("M-<print>"     . "noctalia msg screenshot-fullscreen")
+                   ("C-<print>"     . "noctalia msg screenshot-fullscreen")
                    ("<AudioRaiseVolume>"   . "noctalia msg volume-up")
-                   ("<AudioLowerVolume>"   . "noctalia msg down")
-                   ("<AudioMute>"          . "msg noctalia msg mute")
+                   ("<AudioLowerVolume>"   . "noctalia msg volume-down")
+                   ("<AudioMute>"          . "noctalia msg volume-mute")
                    ("<MonBrightnessUp>"    . "noctalia msg brightness-up")
                    ("<MonBrightnessDown>"  . "noctalia msg brightness-down")))
     (define-key ewm-mode-map (kbd key)
                 (let ((c cmd)) (lambda () (interactive) (ewm-launcher--execute c 'start-process))))))
+
+;;; Noctalia integration
+(defun ewm--noctalia-msg (&rest args)
+  "Run `noctalia msg ARGS...' as a compositor spawn action."
+  (ewm-action-module (list 'spawn :command (append '("noctalia" "msg") args))))
+
+(ewm--define-action ewm-noctalia-nightlight-toggle (spawn :command ("noctalia" "msg" "nightlight-toggle"))
+  "Toggle the night light schedule via noctalia.")
+
+(ewm--define-action ewm-noctalia-notification-clear-active (spawn :command ("noctalia" "msg" "notification-clear-active"))
+  "Dismiss all active notifications via noctalia.")
+
+(ewm--define-action ewm-noctalia-notification-clear-history (spawn :command ("noctalia" "msg" "notification-clear-history"))
+  "Clear notification history via noctalia.")
+
+(ewm--define-action ewm-noctalia-screenshot-region (spawn :command ("noctalia" "msg" "screenshot-region"))
+  "Start an interactive region screenshot via noctalia.")
+
+(ewm--define-action ewm-noctalia-screenshot-annotate (spawn :command ("noctalia" "msg" "screenshot-annotate"))
+  "Freeze the screen and annotate it via noctalia.")
+
+(ewm--define-action ewm-noctalia-wallpaper-random (spawn :command ("noctalia" "msg" "wallpaper-random"))
+  "Switch to a random wallpaper via noctalia.")
+
+(defun ewm-noctalia-wallpaper-set (path)
+  "Set the wallpaper for all outputs to PATH via noctalia."
+  (interactive "fWallpaper: ")
+  (ewm--noctalia-msg "wallpaper-set" (expand-file-name path)))
 
 (defun d/completing-read-file (file-or-files &optional return-re prompt)
   "Present lines of FILE-OR-FILES as completing-read candidates.

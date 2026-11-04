@@ -7975,7 +7975,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
              (let ((inhibit-message t))
                (org-agenda-to-appt t)))))
 
-    (appt-activate))
+    (appt-activate 1))
 
   (use-package notifications :ensure nil :config
     (defun appt-org-notify (remaining _new-time msg)
@@ -8136,7 +8136,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
 - EWM Config
   #+begin_src emacs-lisp
-    (use-package ewm :defer t
+    (use-package ewm
       :hook
       (ewm-mode . (lambda () (interactive)
                     (start-process-shell-command "noctalia" "*noctalia*" "noctalia")
@@ -8146,40 +8146,71 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (ewm-animations-enabled t)
       (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
                            ("HDMI-A-1" :scale 1.5)))
-      (ewm-intercept-prefixes
-       '("C-x" "C-u" "C-h" "M-x" "M-y" "M-:" "M-&" "M-#" "M-*"
-         ("s-f" :fullscreen) ("s-l" :fullscreen) ("s-j" :fullscreen) ("s-k" :fullscreen) ("s-;" :fullscreen)
-         ("s-n" :fullscreen) ("s-p" :fullscreen) ("s-P" :fullscreen) ("s-<tab>" :fullscreen)
-         ("<MonBrightnessUp>" :fullscreen) ("<MonBrightnessDown>" :fullscreen)
-         ("<AudioRaiseVolume>" :fullscreen) ("<AudioLowerVolume>" :fullscreen)
-         ("<AudioMute>" :fullscreen) ("<AudioMicMute>" :fullscreen)
-         ("s-1" :fullscreen) ("s-2" :fullscreen) ("s-3" :fullscreen)
-         ("<Print>" :fullscreen))
-       ) ;; (ewm--send-intercept-keys)
       (ewm-input-config ;; (ewm--send-input-config)
        '((touchpad :natural-scroll t :tap t :dwt nil :accel-speed 0.5)
          (mouse :accel-profile "flat" :accel-speed 0.6)
-          (keyboard :repeat-delay 500 :repeat-rate 100
-                    :xkb-layouts "us" :xkb-options "ctrl:nocaps")
+         (keyboard :repeat-delay 500 :repeat-rate 100
+                   :xkb-layouts "us" :xkb-options "ctrl:nocaps")
          (trackpoint :accel-speed 0.5)))
       (ewm-idle 200)
       (ewm-focus-follows-mouse t) (mouse-autoselect-window t) (ewm-mouse-follows-focus nil)
       (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
       (ewm-unfocused-alpha 0.8)
-      :bind (:map ewm-mode-map
-                  ("s-<tab>" . tab-next)
-                  ("s-n" . tab-next) ("s-p" . tab-previous)
-                  ("s-j" . next-buffer) ("s-k" . previous-buffer)
-                  ("s-l" . ewm-frame-right) ("s-h" . ewm-frame-left)
-                  ("s-z" . d/ewm-scratch-toggle)
-                  ("C-x C-c" . nil) ("s-E" . nil)
-                  ("s-w" . d/insert-bookmark-link) ("s-W" . d/firefox-history-insert) ("s-`" . d/insert-icon)
-                  ("s-i" . ewm-link-handler-unified) ("s-o" . ewm-handle-link)
-                  ("s-d" . ewm-launch)
-                  ("<swipe-4-down>" . ewm-screenshot) ("s-<swipe-3-down>" . ewm-floating-toggle)
-                  )
+
       :config
-      (bind-keys ("C-x C-c" . nil) ("s-E" . nil) ("s-S-e" . nil))
+      (defun ewm--spawn (cmd)
+        "Return a command that runs CMD via `ewm-launcher--execute' as a spawn."
+        (lambda () (interactive) (ewm-launcher--execute cmd 'start-process)))
+
+      (define-keymap :keymap ewm-mode-map
+        "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
+        "M-&" (ewm-key :intercept) "M-#" (ewm-key :intercept) "M-*" (ewm-key :intercept)
+        "C-x C-c" nil "s-E" nil
+        "s-h" (ewm-key #'ewm-frame-left :repeat)
+        "s-l" (ewm-key #'ewm-frame-right :repeat)
+
+        "s-<tab>" (ewm-key #'tab-next :fullscreen :repeat)
+        "s-n"     (ewm-key #'tab-next :fullscreen :repeat)
+        "s-p"     (ewm-key #'tab-previous :fullscreen :repeat)
+        "s-j"     (ewm-key #'next-buffer :fullscreen :repeat)
+        "s-k"     (ewm-key #'previous-buffer :fullscreen :repeat)
+
+        "s-z" #'d/ewm-scratch-toggle
+        "s-w" #'d/insert-bookmark-link     ; replaces the default `ewm-frame-close'
+        "s-W" #'d/firefox-history-insert
+        "s-`" #'d/insert-icon
+        "s-i" #'ewm-link-handler-unified
+        "s-o" #'ewm-handle-link
+        "s-d" #'ewm-launch                 ; replaces the default `ewm-launch-app'
+
+        "<swipe-4-down>"   #'ewm-screenshot
+        "s-<swipe-3-down>" #'ewm-floating-toggle
+
+        "C-S-s-l" (ewm--spawn "noctalia msg session lock")
+        "C-s-p"   (ewm--spawn "noctalia msg session lock-and-suspend")
+
+        "<Print>"   (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
+        "s-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
+        "M-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
+        "C-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
+        "s-P"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
+
+        "<AudioRaiseVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-up") :fullscreen :repeat)
+        "<AudioLowerVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-down") :fullscreen :repeat)
+        "<AudioMute>"          (ewm-key (ewm--spawn "noctalia msg volume-mute") :fullscreen :repeat)
+        "<MonBrightnessUp>"    (ewm-key (ewm--spawn "noctalia msg brightness-up") :fullscreen :repeat)
+        "<MonBrightnessDown>"  (ewm-key (ewm--spawn "noctalia msg brightness-down") :fullscreen :repeat)
+
+        "s-x"        (ewm--spawn "noctalia msg panel-toggle session")
+        "s-y"        (ewm--spawn "vicinae vicinae://extensions/vicinae/clipboard/history")
+        "s-u"        (ewm--spawn "d-menu")
+        "s-b"        (ewm--spawn "noctalia msg panel-toggle control-center")
+        "s-D"        (ewm--spawn "vicinae toggle")
+        "s-B"        (ewm--spawn "d-bookmark")
+        "s-T"        (ewm--spawn "noctalia msg panel-toggle control-center notifications")
+        "s-<f5>"     (ewm--spawn "noctalia msg wallpaper-random")
+        "s-<delete>" (ewm--spawn "noctalia msg plugin noctalia/screen_recorder:service all stop"))
+
       (ewm--define-action ewm-screenshot
         (spawn :command ("noctalia" "msg" "screenshot-region"))
         "Take screenshot using noctalia.")
@@ -8430,36 +8461,6 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (when url (ewm-handle-link url))))
 #+end_src
 
-
-- Bind keybindings for EWM
-  #+begin_src emacs-lisp
-    ;; -*- lexical-binding: t; -*-
-    (with-eval-after-load 'ewm
-      (pcase-dolist (`(,key . ,cmd)
-                     '(("s-x"           . "noctalia msg panel-toggle session")
-                       ("s-y"           . "vicinae vicinae://extensions/vicinae/clipboard/history")
-                       ("s-u"           . "d-menu")
-                       ("s-b"           . "noctalia msg panel-toggle control-center")
-                       ("s-D"           . "vicinae toggle")
-                       ("s-B"           . "d-bookmark")
-                       ("s-T"           . "noctalia msg panel-toggle control-center notifications")
-                       ("s-<f5>"        . "noctalia msg wallpaper-random")
-                       ("s-<delete>"    . "noctalia msg plugin noctalia/screen_recorder:service all stop")
-                       ("C-s-p"         . "noctalia msg session lock-and-suspend")
-                       ("s-P"         . "noctalia msg screenshot-fullscreen")
-                       ("C-S-s-l"       . "noctalia msg session lock")
-                       ("<print>"       . "noctalia msg screenshot-region")
-                       ("s-<print>"     . "noctalia msg screenshot-region")
-                       ("M-<print>"     . "noctalia msg screenshot-fullscreen")
-                       ("C-<print>"     . "noctalia msg screenshot-fullscreen")
-                       ("<AudioRaiseVolume>"   . "noctalia msg volume-up")
-                       ("<AudioLowerVolume>"   . "noctalia msg volume-down")
-                       ("<AudioMute>"          . "noctalia msg volume-mute")
-                       ("<MonBrightnessUp>"    . "noctalia msg brightness-up")
-                       ("<MonBrightnessDown>"  . "noctalia msg brightness-down")))
-        (define-key ewm-mode-map (kbd key)
-                    (let ((c cmd)) (lambda () (interactive) (ewm-launcher--execute c 'start-process))))))
-  #+end_src
 
 **** noctalia ewm actions
 

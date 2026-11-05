@@ -16,6 +16,56 @@
     };
   }
   {
+    environment = {
+      # set channels (backwards compatibility)
+      etc = {
+        "nix/flake-channels/nixpkgs".source = inputs.nixpkgs;
+        "nix/flake-channels/home-manager".source = inputs.home-manager;
+      };
+    };
+  }
+  {
+    nixpkgs = {
+      overlays = [ (import inputs.emacs-overlay) inputs.ewm.overlays.default ];
+    };
+    nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
+      "steam-unwrapped" "claude-code"
+    ];
+  }
+  {
+    nix = {
+  	  package = pkgs.nixVersions.latest;
+      # pin the registry to avoid downloading and evaling a new nixpkgs version every time
+      registry = lib.mapAttrs (_: value: { flake = value; }) inputs;
+  
+      # This will additionally add your inputs to the system's legacy channels
+      # Making legacy nix commands consistent as well, awesome!
+      nixPath = lib.mapAttrsToList (key: value: "${key}=${value.to.path}") config.nix.registry;
+  
+      settings = {
+        flake-registry = "/etc/nix/registry.json";
+        extra-experimental-features = ["flakes" "nix-command" ];
+        warn-dirty = false;
+  
+        # use binary cache, its not gentoo
+  	    trusted-users = [ "root" "dev" "idlip" ];
+        substituters = [ "https://nix-community.cachix.org" ];
+        trusted-public-keys = [ "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" ];
+      };
+    };
+  }
+  {
+    programs.nix-index-database.comma.enable = true;
+    programs.nix-index.enable = true;
+  }
+  { programs.nix-ld.enable = true; }
+  {
+    programs.nh = {
+      enable = true;
+      flake = "/home/${vars.username}/d-git/d-nix";
+    };
+  }
+  {
     boot = {
       # Uses bleeding edge latest kernel.
       kernelPackages = pkgs.linuxPackages_latest;
@@ -32,7 +82,7 @@
   
       supportedFilesystems = [ "ntfs" ];
       tmp.cleanOnBoot = true;
-  	enableContainers = true;
+  	  enableContainers = true;
   
       kernelParams = [
         "systemd.mask=dev-tpmrm0.device" #this is to mask that stupid 1.5 mins systemd bug
@@ -238,71 +288,35 @@
     };
   }
   {
-    environment = {
-      # set channels (backwards compatibility)
-      etc = {
-        "nix/flake-channels/nixpkgs".source = inputs.nixpkgs;
-        "nix/flake-channels/home-manager".source = inputs.home-manager;
-      };
-    };
-  }
-  {
-    nixpkgs = {
-      overlays = [ (import inputs.emacs-overlay) inputs.ewm.overlays.default ];
-    };
-    nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-      "steam-unwrapped" "claude-code"
-    ];
-  }
-  {
-    nix = {
-  	package = pkgs.nixVersions.latest;
-      # pin the registry to avoid downloading and evaling a new nixpkgs version every time
-      registry = lib.mapAttrs (_: value: { flake = value; }) inputs;
-  
-      # This will additionally add your inputs to the system's legacy channels
-      # Making legacy nix commands consistent as well, awesome!
-      nixPath = lib.mapAttrsToList (key: value: "${key}=${value.to.path}") config.nix.registry;
-  
-      settings = {
-        flake-registry = "/etc/nix/registry.json";
-        extra-experimental-features = ["flakes" "nix-command" ];
-        warn-dirty = false;
-  
-        # use binary cache, its not gentoo
-  	  trusted-users = [ "root" "dev" "idlip" ];
-  	  # extra-substituters = [ "https://vicinae.cachix.org" ];
-  	  # extra-trusted-public-keys = [ "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc=" ];
-        substituters = [ "https://nix-community.cachix.org" ];
-        trusted-public-keys = [ "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" ];
-      };
-    };
-  }
-  {
-    programs.nix-index-database.comma.enable = true;
-    programs.nix-index.enable = true;
-  }
-  { programs.nix-ld.enable = true; }
-  {
-    programs.nh = {
+    services.syncthing = {
       enable = true;
-      flake = "/home/${vars.username}/d-git/d-nix";
-    };
-  }
-  { # disable for faster rebuilding
-    documentation = {
-      enable = true;
-      doc.enable = true;
-      info.enable = true;
-      man = {
-        enable = true;
-        cache.enable = true; # will take little time
+      user = "${vars.username}";
+      configDir = "/home/${vars.username}/.config/syncthing";
+      dataDir = "/home/${vars.username}/.local/share/syncthing";
+      overrideDevices = true;     # overrides any devices added or deleted through the WebUI
+      overrideFolders = true;     # overrides any folders added or deleted through the WebUI
+      settings = let
+        device_name = "dphone";
+  	  laptop_id = if vars.host == "foss"
+  	  then "OMS7TLF-KFUSQ6I-ISR6HXQ-M6UPTZR-LCL43BE-4IBELWZ-ZEX4AYK-Z6YEXA7"
+  	  else "5GKACFD-GVRTVC2-4GYGS3L-P6BHGT4-47DAE5U-GJL2SOX-545KJTX-AVZQ5QP";
+        in {
+        devices = {
+          "${device_name}" = { id = "CLVZ4YX-RS5G23W-4Y7TGV4-6P7G6DP-VNYUWIP-MQQGZXC-NCH56MN-O3FMAA5"; };
+          "laptop" = { id = laptop_id; };
+        };
+        folders = {
+          "sync" = {
+  	        path = "~/d-sync";
+  	        devices = [ device_name "laptop" ];
+          };
+          "emacs" = {
+  	        path = "~/d-git/d-nix";
+  	        devices = [ device_name "laptop" ];
+          };
+        };
       };
-      dev.enable = true;
     };
-  }
-  {
-    programs.fish.enable = true;
   }
   {
     hardware = {
@@ -338,37 +352,6 @@
       enable = true;
     };
     # services.blueman.enable = true;
-  }
-  {
-    services.syncthing = {
-      enable = true;
-      user = "${vars.username}";
-      configDir = "/home/${vars.username}/.config/syncthing";
-      dataDir = "/home/${vars.username}/.local/share/syncthing";
-      overrideDevices = true;     # overrides any devices added or deleted through the WebUI
-      overrideFolders = true;     # overrides any folders added or deleted through the WebUI
-      settings = let
-        device_name = "dphone";
-  	  laptop_id = if vars.host == "foss"
-  	  then "OMS7TLF-KFUSQ6I-ISR6HXQ-M6UPTZR-LCL43BE-4IBELWZ-ZEX4AYK-Z6YEXA7"
-  	  else "5GKACFD-GVRTVC2-4GYGS3L-P6BHGT4-47DAE5U-GJL2SOX-545KJTX-AVZQ5QP";
-        in {
-        devices = {
-          "${device_name}" = { id = "CLVZ4YX-RS5G23W-4Y7TGV4-6P7G6DP-VNYUWIP-MQQGZXC-NCH56MN-O3FMAA5"; };
-          "laptop" = { id = laptop_id; };
-        };
-        folders = {
-          "sync" = {
-  	        path = "~/d-sync";
-  	        devices = [ device_name "laptop" ];
-          };
-          "emacs" = {
-  	        path = "~/d-git/d-nix";
-  	        devices = [ device_name "laptop" ];
-          };
-        };
-      };
-    };
   }
   {
     programs.mango.enable = true;
@@ -434,7 +417,7 @@
   
       in {
         serif = {
-          package = plexpkg;
+          package = ipkg;
           name = "Code D Haki";
         };
   
@@ -444,7 +427,7 @@
         };
   
         monospace = {
-          package = mpkg;
+          package = ipkg;
           name = "Code D OnePiece";
         };
   
@@ -463,6 +446,21 @@
       };
     };
   
+  }
+  { # disable for faster rebuilding
+    documentation = {
+      enable = true;
+      doc.enable = true;
+      info.enable = true;
+      man = {
+        enable = true;
+        cache.enable = true; # will take little time
+      };
+      dev.enable = true;
+    };
+  }
+  {
+    programs.fish.enable = true;
   }
   {
     boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/ad2f4bf9-01eb-4c84-9a94-ba122aee88df";

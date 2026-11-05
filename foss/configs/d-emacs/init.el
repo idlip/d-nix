@@ -1678,14 +1678,13 @@ absolute path. Finally load eglot."
   (define-keymap :keymap ewm-mode-map
     "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
     "M-&" (ewm-key :intercept) "M-#" (ewm-key :intercept) "M-*" (ewm-key :intercept)
-    "C-x" (ewm-key :intercept)
     "C-x C-c" nil "s-E" nil
-    "s-h" (ewm-key #'ewm-frame-left)
-    "s-l" (ewm-key #'ewm-frame-right)
+    "s-h" (ewm-key #'ewm-frame-left :repeat)
+    "s-l" (ewm-key #'ewm-frame-right :repeat)
 
     "s-<tab>" (ewm-key #'tab-next :fullscreen :repeat)
-    "s-n"     (ewm-key #'tab-next :fullscreen)
-    "s-p"     (ewm-key #'tab-previous :fullscreen)
+    "s-n"     (ewm-key #'tab-next :fullscreen :repeat)
+    "s-p"     (ewm-key #'tab-previous :fullscreen :repeat)
     "s-j"     (ewm-key #'next-buffer :fullscreen :repeat)
     "s-k"     (ewm-key #'previous-buffer :fullscreen :repeat)
 

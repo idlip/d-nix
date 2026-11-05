@@ -5,36 +5,41 @@
   # Any changes made here will be overwritten.
 
   imports = [
-	{
-	   services = {
-	    gpg-agent = {
+	inputs.mango.hmModules.mango
+	  {
+	    wayland.windowManager.mango = {
 	      enable = true;
-	      enableExtraSocket = true;
-	      enableSshSupport = true;
-	      pinentry.package = pkgs.pinentry-gnome3; 
-	      sshKeys = [ "1D0F13CF9061199762A8480B520999B9E78AE837" ];
-	      defaultCacheTtl = 3600;      # 1h idle
-	      maxCacheTtlSsh = 28800;      # 8h hard ceiling, ssh
-	      defaultCacheTtlSsh = 3600;
-	      maxCacheTtl = 28800;         # 8h hard ceiling, gpg
-	    };
-	  };
-	}
-	{
-	  programs = {
-	    gpg = {
-	      enable = true;
-	      homedir = "${config.xdg.dataHome}/gnupg";
-	      # homedir = "${config.home.homeDirectory}/d-sync/keys/gpg";
-	      settings = {
-	        default-key = "igoldlip@gmail.com";
-	        default-recipient-self = true;
+	      systemd = {
+	        enable = true;
+	        xdgAutostart = true;
 	      };
 	    };
+	  }
+	{
+	  stylix = {
+	    enable = true;
+	
+	    icons = { # watch out soon stylix might implement this
+	      enable = true;
+	      dark = "Papirus-Dark";
+	      package = pkgs.papirus-icon-theme;
+	    };
+	
+	    targets = {
+	      emacs.enable = false;
+	      librewolf.profileNames = [ "ihome" ];
+	    };
+	  };
+	  gtk = {
+	    gtk2.extraConfig = "gtk-key-theme-name=Emacs";
+	    gtk3.extraConfig = {
+	      gtk-key-theme-name = "Emacs";
+	    };
+	    gtk4.extraConfig = {
+	      gtk-key-theme-name = "Emacs";
+	    };
 	  };
 	}
-	
-	{ services.kdeconnect.enable = true; }
 	{
 	  xdg = {
 	    enable = true;
@@ -66,8 +71,10 @@
 	        "image/png"="swayimg.desktop";
 	        "image/jpeg"="swayimg.desktop";
 	        "image/gif"="swayimg.desktop";
+	        "image/*"="swayimg.desktop";
 	        "application/rss+xml"="d-stuff.desktop";
 	        "x-scheme-handler/mailto"="emacsmail.desktop";
+	        "video/*" = "mpv.desktop";
 	      };
 	    };
 	
@@ -81,9 +88,101 @@
 	
 	}
 	{
-	  programs.man = {
+	  home.packages = with pkgs; [
+	    # screenshot
+	    grim slurp
+		  # libreoffice
+	
+	    libnotify libsixel
+	    brightnessctl
+	    wtype gtk3
+	    gpu-screen-recorder noctalia vicinae
+	
+	    # wl-screenrec wlr-randr
+	    wl-mirror
+	    wl-clipboard-rs xwayland-satellite
+	    mupdf poppler-utils ghostscript # for doc-view
+	    uv prettier oxfmt ruff just imagemagick librsvg claude-code
+	
+	    pavucontrol pulsemixer playerctl
+	    transmission_4-gtk mpc
+	  ];
+	}
+	{
+	   services = {
+	    gpg-agent = {
+	      enable = true;
+	      enableExtraSocket = true;
+	      enableSshSupport = true;
+	      pinentry.package = pkgs.pinentry-gnome3; 
+	      sshKeys = [ "1D0F13CF9061199762A8480B520999B9E78AE837" ];
+	      defaultCacheTtl = 3600;      # 1h idle
+	      maxCacheTtlSsh = 28800;      # 8h hard ceiling, ssh
+	      defaultCacheTtlSsh = 3600;
+	      maxCacheTtl = 28800;         # 8h hard ceiling, gpg
+	    };
+	  };
+	}
+	{ services.kdeconnect.enable = true; }
+	{
+	  programs.foot = {
 	    enable = true;
-	    generateCaches = true; # will take little time
+	    # server.enable = true; # use emacs dude!
+	    settings = {
+	      main = {
+	        selection-target = "clipboard";
+	      };
+	      scrollback = {
+	        lines = 10000;
+	        multiplier = 3;
+	      };
+	      key-bindings = {
+	        clipboard-copy = "Control+Shift+c";
+	        clipboard-paste = "Control+Shift+v Control+y";
+	        primary-paste = "Shift+Insert";
+	      };
+	      url = {
+	        launch = "d-stuff \${url}";
+	      };
+	      mouse = {
+	        hide-when-typing = "yes";
+	      };
+	    };
+	  };
+	}
+	{
+	  programs = {
+	    fish = {
+	      enable = true;
+	      binds = {
+	        "alt-backspace".command = "backward-kill-word";
+	      };
+	
+	    };
+	    nushell = {enable = true;};
+	    bash = {enable = true;};
+	  };
+	}
+	{
+	  programs.starship = {
+	    enable = true;
+	     settings = {
+	      add_newline = true;
+	      scan_timeout = 5;
+	
+	      line_break.disabled = false;
+	
+	      character = {
+	        success_symbol = " ";
+	        error_symbol = "󰘧";
+	      };
+	
+	      hostname = {
+		      ssh_only = true;
+		      format = "[$hostname](bold blue) ";
+		      disabled = false;
+	      };
+	    };
 	  };
 	}
 	{
@@ -136,35 +235,162 @@
 	  };
 	}
 	{
-	  programs.foot = {
+	  programs.ssh = {
 	    enable = true;
-	    # server.enable = true; # use emacs dude!
-	    settings = {
-	      main = {
-	        selection-target = "clipboard";
-	      };
-	      scrollback = {
-	        lines = 10000;
-	        multiplier = 3;
-	      };
-	      key-bindings = {
-	        clipboard-copy = "Control+Shift+c";
-	        clipboard-paste = "Control+Shift+v Control+y";
-	        primary-paste = "Shift+Insert";
-	      };
-	      url = {
-	        launch = "d-stuff \${url}";
-	      };
-	      mouse = {
-	        hide-when-typing = "yes";
-	      };
+	    enableDefaultConfig = false;
+	    settings."*" = {
+	      forwardAgent = false;
+	      addKeysToAgent = "yes";
+	      compression = false;
+	      serverAliveInterval = 60;
+	      serverAliveCountMax = 3;
+	      hashKnownHosts = false;
+	      userKnownHostsFile = "~/.ssh/known_hosts";
+	      controlMaster = "auto";
+	      controlPath = "~/.ssh/master-%r@%n:%p";
+	      controlPersist = "10m";
+	      forwardX11Trusted = false;
+	      forwardX11 = false;
+	      SetEnv = {TERM="xterm-256color";};
+	      TCPKeepAlive = "yes";
 	    };
 	  };
 	}
 	{
+	  programs = {
+	    gpg = {
+	      enable = true;
+	      homedir = "${config.xdg.dataHome}/gnupg";
+	      # homedir = "${config.home.homeDirectory}/d-sync/keys/gpg";
+	      settings = {
+	        default-key = "igoldlip@gmail.com";
+	        default-recipient-self = true;
+	      };
+	    };
+	  };
+	}
+	
+	{
+	  programs.man = {
+	    enable = true;
+	    generateCaches = true; # will take little time
+	  };
+	}
+	{
+	  home = {
+	    sessionVariables = {
+	      EDITOR = "emacsclient -c";
+	      VISUAL = "$EDITOR";
+	      GRIM_DEFAULT_DIR = "$HOME/pics/sshots/";
+	      STARDICT_DATA_DIR = "$HOME/d-git/d-bin/treasure/dict/";
+	      LESS = "-J -i -W --status-line --incsearch --use-color -R";
+	      COLORTERM="truecolor";
+	    };
+	    sessionPath = [ "$HOME/.local/bin" "$HOME/.bin" ];
+	    keyboard.options = [ "ctrl:nocaps" ];
+	    preferXdgDirectories = true;
+	
+	    shellAliases = {
+	      cleanup = "doas nix-collect-garbage --delete-older-than 7d";
+	      bloat = "nix path-info -Sh /run/current-system";
+	      ytmp3 = "yt-dlp -x --continue --add-metadata --embed-thumbnail --audio-format mp3 --audio-quality 0 -o '%(title)s.%(ext)s' ";
+	      cat = "bat";
+	      grep = "rg";
+	      du = "dust";
+	      ls = "eza -h --git --icons --color=auto --group-directories-first -s extension";
+	      l = "ls -lF --time-style=long-iso --icons";
+	      la = "eza -lah --tree";
+	      tree = "eza --tree --icons";
+	      http = "python3 -m http.server";
+	      burn = "pkill -9";
+	      diff = "diff --color=auto";
+	      ".1" = "cd ..";
+	      ".2" = "cd ../..";
+	      ".3" = "cd ../../..";
+	      c = "clear";
+	      v = "emacsclient -nw";
+	      e = "emacsclient -nw";
+	      emd = "emacs --daemon";
+	      cp = "cp -iv";
+	      mv = "mv -iv";
+	      rm = "rm -vI";
+	      bc = "bc -ql";
+	      mkd = "mkdir -pv";
+	      gc = "git clone --depth=1";
+	      sioyek = "sioyek --new-window";
+	      hyprunlock = "pkill -SIGUSR1 hyprlock";
+	      rebuild = "nixos-rebuild switch --flake ~/d-git/d-nix#host ";
+	      testrebuild = "nixos-rebuild test --flake ~/d-git/d-nix#host";
+	      ytdl = "yt-dlp --embed-metadata --embed-subs";
+	      fcd = "cd $(fd -t d | fzf)";
+	      open = "emacsclient -t $(fd -t f | fzf)";
+	    };
+	
+	  };
+	
+	}
+	{
+	  programs = {
+	    eza = {
+	      enable = true;
+	      extraOptions = ["--group-directories-first" "--header"];
+	    };
+	
+	    ripgrep = {
+	      enable = true;
+	      arguments = [
+	        "--max-columns-preview"
+	        # "--colors=line:style:bold"
+	        "--ignore-case"
+	        "--follow"
+	        "--null" "--line-buffered" "--max-columns=1000" "--smart-case" "--no-heading" "--with-filename" "--line-number"
+	      ];
+	    };
+	
+	    btop = {
+	      enable = true;
+	      settings = {
+	        # color_theme = "default";
+	        theme_background = false;
+	        vim_keys = true;
+	        shown_boxes = "proc cpu";
+	        rounded_corners = true ;
+	        graph_symbol = "block";
+	        proc_sorting = "memory";
+	        proc_reversed = false;
+	        proc_gradient = true;
+	      };
+	    };
+	
+	    bat = {
+	      enable = true;
+	    };
+	
+	    fzf = {
+	      enable = true;
+	      defaultCommand = "fd --type f";
+	    };
+	
+	  };
+	}
+	{
+	  home.packages = with pkgs; [
+	    zip unzip # archives
+	    ffmpeg-full sdcv nq isync notmuch lieer
+	    # utils
+	    dust fd wget ripgrep-all file
+	  ];
+	}
+	{
+	  home.packages = with pkgs; [
+	    # texlive.combined.scheme-full
+	    typst # ollama
+	  ];
+	}
+	{
 	  programs.emacs = {
 	    enable = true;
-	    package = pkgs.emacs31-pwayl;
+	    package = inputs.emacs-overlay.packages.${pkgs.stdenv.hostPlatform.system}.emacs-pwayl;
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
@@ -228,58 +454,6 @@
 	
 	  xdg.configFile."emacs/early-init.el".source = config.lib.file.mkOutOfStoreSymlink "/home/${vars.username}/d-git/d-nix/foss/configs/d-emacs/early-init.el";
 	
-	}
-	{
-	  programs.sioyek = {
-	    enable = true;
-	    bindings = {
-	      "move_up" = ["k" "<C-p>"];
-	      "move_down" = ["j" "<C-n>"];
-	      "move_left" = "h";
-	      "move_right" = "l";
-	      "screen_down" = [ "d" "<C-v>" ];
-	      "screen_up" = [ "u" "<A-v>" ];
-	      "fit_to_page_width" = "<f9>";
-	      "fit_to_page_width_smart" = "<f10>";
-	      "toggle_fullscreen" = [ "f" "<f11>"  ];
-	      "quit" = "Q";
-	      "toggle_custom_color" = [ "<f8>" "I"];
-	      "toggle_highlight" = "<f1>";
-	      "command" = "<A-x>";
-	      "toggle_dark_mode" = "i";
-	      "toggle_presentation_mode" = "<f5>";
-	      "toggle_statusbar" = "B";
-	      "[m]control_menu(move_to_begin)" = "<C-a>";
-	      "[m]control_menu(move_to_end)" = "<C-e>";
-	      "[m]control_menu(delete_to_end)" = "<C-k>";
-	      "[m]control_menu(move_word_forward)" = "<A-f>";
-	      "[m]control_menu(move_word_backward)" = "<A-b>";
-	      "[m]control_menu('down')" = "<C-n";
-	      "[m]control_menu('up')" = "<C-p>";
-	    };
-	
-	    config = {
-	      # "background_color" = "0.0 0.0 0.0";
-	      # "dark_mode_background_color" = "0.0 0.0 0.0";
-	      # "custom_background_color" = "0.9 0.8 0.7";
-	      # "custom_text_color" = "0.0 0.0 0.0";
-	      # "dark_mode_contrast" = "1.0";
-	      # "text_highlight_color" = "1.0 1.0 0.0";
-	      "search_url_s" = "https://scholar.google.com/scholar?q";
-	      "search_url_l" = "http://gen.lib.rus.ec/scimag/?q";
-	      "search_url_g" = "https://www.google.com/search?q";
-	      "middle_click_search_engine" = "s";
-	      "shift_middle_click_search_engine" = "l";
-	      "flat_toc" = "0";
-	      "default_dark_mode" = "1";
-	      "sort_bookmarks_by_location" = "1";
-	      "collapsed_toc" = "1";
-	      "ruler_mode" = "1";
-	      "single_click_selects_words" = "1";
-	      "#ignore_whitespace_in_presentation_mode" = "0";
-	      "prerender_next_page_presentation" = "1";
-	    };
-	  };
 	}
 	{
 	  home.packages = [ inputs.glide.packages.x86_64-linux.default ];
@@ -386,224 +560,57 @@
 	  };
 	}
 	
-	inputs.mango.hmModules.mango
-	  {
-	    wayland.windowManager.mango = {
-	      enable = true;
-	      systemd = {
-	        enable = true;
-	        xdgAutostart = true;
-	      };
-	    };
-	  }
 	{
-	  home.packages = with pkgs; [
-	    # screenshot
-	    grim slurp
-		  # libreoffice
-	
-	    libnotify libsixel
-	    brightnessctl
-	    wtype gtk3
-	    gpu-screen-recorder noctalia vicinae
-	
-	    # wl-screenrec wlr-randr
-	    wl-mirror
-	    wl-clipboard-rs xwayland-satellite
-	    mupdf poppler-utils ghostscript # for doc-view
-	    uv prettier ruff just imagemagick librsvg claude-code
-	
-	    pavucontrol pulsemixer playerctl
-	    transmission_4-gtk mpc
-	  ];
-	}
-	{
-	  stylix = {
+	  programs.sioyek = {
 	    enable = true;
-	
-	    icons = { # watch out soon stylix might implement this
-	      enable = true;
-	      dark = "Papirus-Dark";
-	      package = pkgs.papirus-icon-theme;
+	    bindings = {
+	      "move_up" = ["k" "<C-p>"];
+	      "move_down" = ["j" "<C-n>"];
+	      "move_left" = "h";
+	      "move_right" = "l";
+	      "screen_down" = [ "d" "<C-v>" ];
+	      "screen_up" = [ "u" "<A-v>" ];
+	      "fit_to_page_width" = "<f9>";
+	      "fit_to_page_width_smart" = "<f10>";
+	      "toggle_fullscreen" = [ "f" "<f11>"  ];
+	      "quit" = "Q";
+	      "toggle_custom_color" = [ "<f8>" "I"];
+	      "toggle_highlight" = "<f1>";
+	      "command" = "<A-x>";
+	      "toggle_dark_mode" = "i";
+	      "toggle_presentation_mode" = "<f5>";
+	      "toggle_statusbar" = "B";
+	      "[m]control_menu(move_to_begin)" = "<C-a>";
+	      "[m]control_menu(move_to_end)" = "<C-e>";
+	      "[m]control_menu(delete_to_end)" = "<C-k>";
+	      "[m]control_menu(move_word_forward)" = "<A-f>";
+	      "[m]control_menu(move_word_backward)" = "<A-b>";
+	      "[m]control_menu('down')" = "<C-n";
+	      "[m]control_menu('up')" = "<C-p>";
 	    };
 	
-	    targets = {
-	      emacs.enable = false;
-	      librewolf.profileNames = [ "ihome" ];
-	      gtk.extraCss = ''
-	            @define-color light_1 #ffffff;
-	            @define-color dark_5 #000000;
-	      '';
-	    };
-	  };
-	}
-	{
-	  programs = {
-	    eza = {
-	      enable = true;
-	      extraOptions = ["--group-directories-first" "--header"];
-	    };
-	
-	    ripgrep = {
-	      enable = true;
-	      arguments = [
-	        "--max-columns-preview"
-	        # "--colors=line:style:bold"
-	        "--ignore-case"
-	        "--follow"
-	        "--null" "--line-buffered" "--max-columns=1000" "--smart-case" "--no-heading" "--with-filename" "--line-number"
-	      ];
-	    };
-	
-	    btop = {
-	      enable = true;
-	      settings = {
-	        # color_theme = "default";
-	        theme_background = false;
-	        vim_keys = true;
-	        shown_boxes = "proc cpu";
-	        rounded_corners = true ;
-	        graph_symbol = "block";
-	        proc_sorting = "memory";
-	        proc_reversed = false;
-	        proc_gradient = true;
-	      };
-	    };
-	
-	    bat = {
-	      enable = true;
-	    };
-	
-	    fzf = {
-	      enable = true;
-	      defaultCommand = "fd --type f";
-	    };
-	
-	  };
-	}
-	{
-	  programs.ssh = {
-	    enable = true;
-	    enableDefaultConfig = false;
-	    settings."*" = {
-	      forwardAgent = false;
-	      addKeysToAgent = "yes";
-	      compression = false;
-	      serverAliveInterval = 60;
-	      serverAliveCountMax = 3;
-	      hashKnownHosts = false;
-	      userKnownHostsFile = "~/.ssh/known_hosts";
-	      controlMaster = "auto";
-	      controlPath = "~/.ssh/master-%r@%n:%p";
-	      controlPersist = "10m";
-	      forwardX11Trusted = false;
-	      forwardX11 = false;
-	      SetEnv = {TERM="xterm-256color";};
-	      TCPKeepAlive = "yes";
+	    config = {
+	      # "background_color" = "0.0 0.0 0.0";
+	      # "dark_mode_background_color" = "0.0 0.0 0.0";
+	      # "custom_background_color" = "0.9 0.8 0.7";
+	      # "custom_text_color" = "0.0 0.0 0.0";
+	      # "dark_mode_contrast" = "1.0";
+	      # "text_highlight_color" = "1.0 1.0 0.0";
+	      "search_url_s" = "https://scholar.google.com/scholar?q";
+	      "search_url_l" = "http://gen.lib.rus.ec/scimag/?q";
+	      "search_url_g" = "https://www.google.com/search?q";
+	      "middle_click_search_engine" = "s";
+	      "shift_middle_click_search_engine" = "l";
+	      "flat_toc" = "0";
+	      "default_dark_mode" = "1";
+	      "sort_bookmarks_by_location" = "1";
+	      "collapsed_toc" = "1";
+	      "ruler_mode" = "1";
+	      "single_click_selects_words" = "1";
+	      "#ignore_whitespace_in_presentation_mode" = "0";
+	      "prerender_next_page_presentation" = "1";
 	    };
 	  };
-	}
-	{
-	  home = {
-	    sessionVariables = {
-	      EDITOR = "emacsclient -c";
-	      VISUAL = "$EDITOR";
-	      GRIM_DEFAULT_DIR = "$HOME/pics/sshots/";
-	      STARDICT_DATA_DIR = "$HOME/d-git/d-bin/treasure/dict/";
-	      LESS = "-J -i -W --status-line --incsearch --use-color -R";
-	      COLORTERM="truecolor";
-	    };
-	    sessionPath = [ "$HOME/.local/bin" "$HOME/.bin" ];
-	    keyboard.options = [ "ctrl:nocaps" ];
-	    preferXdgDirectories = true;
-	
-	    shellAliases = {
-	      cleanup = "doas nix-collect-garbage --delete-older-than 7d";
-	      bloat = "nix path-info -Sh /run/current-system";
-	      ytmp3 = "yt-dlp -x --continue --add-metadata --embed-thumbnail --audio-format mp3 --audio-quality 0 -o '%(title)s.%(ext)s' ";
-	      cat = "bat";
-	      grep = "rg";
-	      du = "dust";
-	      ls = "eza -h --git --icons --color=auto --group-directories-first -s extension";
-	      l = "ls -lF --time-style=long-iso --icons";
-	      la = "eza -lah --tree";
-	      tree = "eza --tree --icons";
-	      http = "python3 -m http.server";
-	      burn = "pkill -9";
-	      diff = "diff --color=auto";
-	      ".1" = "cd ..";
-	      ".2" = "cd ../..";
-	      ".3" = "cd ../../..";
-	      c = "clear";
-	      v = "emacsclient -nw";
-	      e = "emacsclient -nw";
-	      emd = "emacs --daemon";
-	      cp = "cp -iv";
-	      mv = "mv -iv";
-	      rm = "rm -vI";
-	      bc = "bc -ql";
-	      mkd = "mkdir -pv";
-	      gc = "git clone --depth=1";
-	      sioyek = "sioyek --new-window";
-	      hyprunlock = "pkill -SIGUSR1 hyprlock";
-	      rebuild = "nixos-rebuild switch --flake ~/d-git/d-nix#host ";
-	      testrebuild = "nixos-rebuild test --flake ~/d-git/d-nix#host";
-	      ytdl = "yt-dlp --embed-metadata --embed-subs";
-	      fcd = "cd $(fd -t d | fzf)";
-	      open = "emacsclient -t $(fd -t f | fzf)";
-	    };
-	
-	  };
-	
-	}
-	{
-	  home.packages = with pkgs; [
-	    zip unzip # archives
-	    ffmpeg-full sdcv nq isync notmuch lieer
-	    # utils
-	    dust fd wget ripgrep-all file
-	  ];
-	}
-	{
-	  programs.starship = {
-	    enable = true;
-	     settings = {
-	      add_newline = true;
-	      scan_timeout = 5;
-	
-	      line_break.disabled = false;
-	
-	      character = {
-	        success_symbol = " ";
-	        error_symbol = "󰘧";
-	      };
-	
-	      hostname = {
-		      ssh_only = true;
-		      format = "[$hostname](bold blue) ";
-		      disabled = false;
-	      };
-	    };
-	  };
-	}
-	{
-	  programs = {
-	    fish = {
-	      enable = true;
-	      binds = {
-	        "alt-backspace".command = "backward-kill-word";
-	      };
-	
-	    };
-	    nushell = {enable = true;};
-	    bash = {enable = true;};
-	  };
-	}
-	{
-	  home.packages = with pkgs; [
-	    # texlive.combined.scheme-full
-	    typst # ollama
-	  ];
 	}
 	{
 	  programs.aria2 = {

@@ -47,13 +47,13 @@
 (setf use-default-font-for-symbols nil)
 (set-face-attribute
  'default nil
- :family (if d/on-droid "Maple Mono NF" "Code D OnePiece")
+ :family (if d/on-droid "Code D OnePiece" "Code D OnePiece")
  :height (if d/on-droid 170 130))
 (set-face-attribute
  'variable-pitch nil
- :family (if d/on-droid "Inter" "Code D Haki")
+ :family (if d/on-droid "Code D Haki" "Code D Haki")
  :height 1.1)
-(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Maple Mono NF" "Code D OnePiece"))
+(set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Code D OnePiece" "Code D OnePiece"))
 
 (set-fontset-font t nil (font-spec :family "Symbols Nerd Font Mono") nil 'prepend)
 (set-fontset-font t nil (font-spec :family "Noto Color Emoji") nil 'prepend)

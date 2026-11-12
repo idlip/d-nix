@@ -1,12 +1,13 @@
 ;; -*- lexical-binding: t; -*-
 
-(use-package package :ensure nil
-  :config
-  (setq package-archives
+(use-package package :if d/on-droid :ensure nil
+  :custom
+  (use-package-always-ensure t)
+  (package-archives
         '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
           ("nongnu" . "https://elpa.nongnu.org/nongnu/")
           ("melpa" . "https://melpa.org/packages/")))
-  (setq package-archive-priorities
+  (package-archive-priorities
         '(("gnu-elpa" . 3)
           ("nongnu" . 2)
           ("melpa" . 1))))
@@ -333,11 +334,13 @@ The DWIM behaviour of this command is as follows:
         (setq buffer-face-mode-face (list :family selected))
         (buffer-face-mode 1)))))
 
-(setopt completion-styles '(orderless basic)
-        completion-category-overrides '((file (styles basic partial-completion)))
-        completion-ignore-case t
-        completion-pcm-leading-wildcard t
-        completion-category-defaults nil)
+(use-package orderless :demand t
+  :custom
+  (completion-styles '(orderless basic))
+  (completion-category-overrides '((file (styles basic partial-completion))))
+  (completion-ignore-case t)
+  (completion-pcm-leading-wildcard t)
+  (completion-category-defaults nil))
 
 (use-package embark :defer t
   :bind
@@ -352,7 +355,7 @@ The DWIM behaviour of this command is as follows:
          ("(" . insert-parentheses)
          ("[" . insert-pair-map) )
    (:map embark-url-map
-         ("b" . browse-url-generic)
+         ("b" . browse-url-at-point)
          ("e" . eww-open-in-new-buffer) )
    (:map embark-file-map
          ("b" . browse-url-of-dired-file))
@@ -1150,9 +1153,10 @@ images."
 (use-package browse-url :ensure nil :unless d/on-droid
   :config
   (setq browse-url-handlers '((".*" . ewm-handle-link))
-          browse-url-browser-function #'ewm-handle-link
-          browse-url-secondary-browser-function #'ewm-handle-link)
-          )
+        browse-url-browser-function #'ewm-handle-link
+        browse-url-secondary-browser-function #'ewm-handle-link
+        browse-url-generic-program "d-stuff")
+  )
 
 (use-package mpc
   :bind (("C-c d m" . mpc)
@@ -1635,7 +1639,7 @@ absolute path. Finally load eglot."
   (erc-services-mode) (erc-notifications-mode)
   :custom
   (erc-prompt-for-password nil) (erc-prompt-for-nickserv-password nil) (erc-server-reconnect-timeout 3)
-  (erc-autojoin-channels-alist '((Libera.Chat "#emacs" "#systemcrafters")))
+  (erc-autojoin-channels-alist '((Libera.Chat "#emacs" "#systemcrafters" "#technicalrenaissance")))
   (erc-hide-list '("JOIN" "PART" "QUIT"))
   (erc-track-exclude-types
    '("JOIN" "MODE" "NICK" "PART" "QUIT"
@@ -1760,58 +1764,17 @@ absolute path. Finally load eglot."
 
 (defvar ewm-launcher-cache nil "Cache of (display-string . command) pairs.")
 
-(defvar ewm-launcher-use-systemd-scope t
-  "When non-nil, a `start-process launch runs inside its own systemd --user
-scope under app.slice, instead of as a plain child of Emacs. This gives
-each launched app independent resource accounting and OOM targeting
-(see https://systemd.io/DESKTOP_ENVIRONMENTS/), rather than every app
-you launch sharing Emacs's own cgroup. `--scope' (not `--service') is
-used deliberately: a scope execs as a child of `systemd-run' itself, so
-it inherits the calling environment, XDG_ACTIVATION_TOKEN included, with
-no need for `--setenv'; a `--service' unit goes through the systemd user
-manager instead and would need that spelled out explicitly.
+(defun ewm-launcher--run (cmd)
+  "Run CMD in its own systemd scope without selecting its window.
+A scope inherits the calling environment, so no --setenv is needed."
+  (let ((ewm-launch-hint '(:quiet t)))
+    (start-process "ewm-launch" nil "systemd-run" "--user" "--scope" "--quiet"
+                   "--slice=app.slice" "--" "sh" "-c" cmd)))
 
-To inspect or manage a launched app:
-
-    systemctl --user list-units 'app-ewm-*.scope'   # list what is running
-    systemctl --user status app-ewm-firefox-123456.scope
-    systemd-cgtop --user                            # live per-scope CPU/IO/mem
-    systemctl --user kill app-ewm-firefox-123456.scope
-
-Set to nil to fall back to a plain, unscoped `start-process'.")
-
-(defun ewm-launcher--systemd-unit-name (cmd)
-  "Build a scope unit name for CMD, identified by its first word.
-Follows the app[-<launcher>]-<ApplicationID>[-<RANDOM>].scope convention
-from https://systemd.io/DESKTOP_ENVIRONMENTS/."
-  (let* ((program (file-name-nondirectory (car (split-string cmd))))
-         (slug (replace-regexp-in-string "[^A-Za-z0-9_.-]+" "-" program)))
-    (format "app-ewm-%s-%d.scope" slug (random 1000000))))
-
-(defun ewm-launcher--execute (cmd method)
-  "Execute CMD using METHOD.
-A `start-process launch runs scoped under systemd when
-`ewm-launcher-use-systemd-scope' is non-nil; every other method runs CMD
-directly, since those need its output back synchronously."
-  (pcase method
-    ('start-process
-     (if ewm-launcher-use-systemd-scope
-         (start-process "ewm-launch" nil
-                        "systemd-run" "--user" "--scope" "--quiet"
-                        "--slice=app.slice"
-                        (concat "--unit=" (ewm-launcher--systemd-unit-name cmd))
-                        "--" "sh" "-c" cmd)
-       (start-process-shell-command cmd nil cmd)))
-    ('call-process       (call-process-shell-command cmd))
-    ('async-shell-buffer (async-shell-command cmd))
-    ('output-echo        (message "%s" (string-trim (shell-command-to-string cmd))))
-    ('output-buffer      (with-current-buffer (get-buffer-create "*ewm-output*")
-                           (erase-buffer)
-                           (insert (shell-command-to-string cmd))
-                           (goto-char (point-min))
-                           (display-buffer (current-buffer))))
-    ('insert-output      (insert (shell-command-to-string cmd)))
-    ('compile-buffer     (compile cmd))))
+(defun ewm-launcher--async (cmd &optional compile)
+  "Run CMD from `default-directory' in a buffer, with `compile' if COMPILE."
+  (let ((ewm-launch-hint '(:quiet t)))
+    (if compile (compile cmd) (async-shell-command cmd))))
 
 (defun ewm-launcher--desktop-actions (file)
   "Return Desktop Action entries from FILE as (\"App: Action\" . cmd) pairs."
@@ -1866,30 +1829,19 @@ directly, since those need its output back synchronously."
             (push action entries)))))
     (nreverse entries)))
 
-(defun ewm-launch (arg &optional cmd)
-  "Launch executable or desktop app. Prefix selects execution method:
-  C-u=prompt  1=output-buffer  2=echo  3=async  4=compile  5=sync  6=insert"
+(defun ewm-launch (&optional arg cmd)
+  "Launch an executable or desktop app chosen by completion, or CMD if given.
+With \\[universal-argument] run it in an async buffer from `default-directory',
+with a numeric or double prefix run it with `compile' instead."
   (interactive "P")
-  (if cmd
-      (ewm-launcher--execute cmd 'start-process)
+  (unless cmd
     (unless ewm-launcher-cache
       (setq ewm-launcher-cache (ewm-launcher--build-cache)))
-    (let* ((input (completing-read "Run: " ewm-launcher-cache nil nil))
-           (cmd   (or (cdr (assoc input ewm-launcher-cache)) input))
-           (method (cond
-                    ((equal arg '(4)) (intern (completing-read "Execute as: "
-                                               '("start-process" "call-process"
-                                                 "async-shell-buffer" "output-echo"
-                                                 "output-buffer" "compile-buffer"
-                                                 "insert-output") nil t)))
-                    ((equal arg 1) 'output-buffer)
-                    ((equal arg 2) 'output-echo)
-                    ((equal arg 3) 'async-shell-buffer)
-                    ((equal arg 4) 'compile-buffer)
-                    ((equal arg 5) 'call-process)
-                    ((equal arg 6) 'insert-output)
-                    (t             'start-process))))
-      (ewm-launcher--execute cmd method))))
+    (let ((input (completing-read "Run: " ewm-launcher-cache)))
+      (setq cmd (or (cdr (assoc input ewm-launcher-cache)) input))))
+  (cond ((null arg)      (ewm-launcher--run cmd))
+        ((equal arg '(4)) (ewm-launcher--async cmd))
+        (t               (ewm-launcher--async cmd t))))
 
 (defun ewm-launcher-refresh ()
   "Rebuild launcher cache."
@@ -1902,7 +1854,7 @@ directly, since those need its output back synchronously."
 (defvar ewm-link-handlers
   `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
     ("GlideFox Private window"           . "glide --private-window")
-    ("GlideFox Normal Window"            . "glide")
+    ("GlideFox Normal Window"            . "glide --new-tab")
     ("Open via Brave"                    . "brave")
     ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
     ("Open via Chromium"                 . "chromium")
@@ -1913,38 +1865,52 @@ directly, since those need its output back synchronously."
     ("Document Pdf/cbz Manga via Sioyek" . "sioyek")
     ("Play Watch Stream HQ"              . "mpv -quiet")
     ("Play Watch Stream LQ"              . "mpv --ytdl-format=18 -quiet")
-    ("Media YT Vid Download"             . "yt-dlp --embed-metadata --embed-subs -f 'bestvideo[height<=1080]+bestaudio' -P ~/Videos")
-    ("Media Audio Music Download"        . "yt-dlp -P ~/Music -icx --embed-metadata")
-    ("Download Files via Aria2c"         . "aria2c -j 6 -x 16 -c -d ~/Downloads")
-    ("Misc Download"                     . "aria2c -j 6 -x 10 -c -d ~/Videos")
-    ("Add Torrent via Transmission"      . "transmission-remote -a")
+    ("Media YT Vid Download"             . (async "yt-dlp --embed-metadata --embed-subs -f 'bestvideo[height<=1080]+bestaudio' -P ~/Videos"))
+    ("Media Audio Music Download"        . (async "yt-dlp -P ~/Music -icx --embed-metadata"))
+    ("Download Files via Aria2c"         . (async "aria2c -j 6 -x 16 -c -d ~/Downloads"))
+    ("Misc Download"                     . (async "aria2c -j 6 -x 10 -c -d ~/Videos"))
+    ("Add Torrent via Transmission"      . (async "transmission-remote -a"))
     ("Stream Podcast via Mpv"             . "mpv --ytdl-format=bestaudio --force-window --geometry=15% --title=podcast --vid=1")
     ("Add Song to Mpd via yt-dlp"         . ,(lambda (url)
-       (ewm-launcher--execute (format "mpc add \"$(yt-dlp -f bestaudio -g '%s')\"" url) 'start-process)))
+       (ewm-launcher--run (format "mpc add \"$(yt-dlp -f bestaudio -g '%s')\"" url))))
     ("Youtube Search Play Music"         . ,(lambda (url)
-       (ewm-launcher--execute (format "mpc add \"$(yt-dlp -g 'ytsearch:%s')\"" url) 'start-process)))
+       (ewm-launcher--run (format "mpc add \"$(yt-dlp -g 'ytsearch:%s')\"" url))))
     ("View Image via swayimg"            . ,(lambda (url)
        (let ((tmp "/tmp/ewm-image"))
          (url-copy-file url tmp t)
-         (ewm-launcher--execute (format "swayimg %s" tmp) 'start-process))))
+         (ewm-launcher--run (format "swayimg %s" tmp)))))
     ("Torrent files via Aria"            . ,(lambda (url)
-       (ewm-launcher--execute
-        (format "curl http://localhost:6800/jsonrpc -d '{\"jsonrpc\":\"2.0\",\"id\":\"someID\",\"method\":\"aria2.addUri\",\"params\":[\"token:ariatest\",[\"%s\"]]}'" url)
-        'start-process)))
+       (ewm-launcher--run
+        (format "curl http://localhost:6800/jsonrpc -d '{\"jsonrpc\":\"2.0\",\"id\":\"someID\",\"method\":\"aria2.addUri\",\"params\":[\"token:ariatest\",[\"%s\"]]}'" url))))
     ("CLI Youtube DL with Format Options" . ,(lambda (url)
-       (ewm-launcher--execute
-        (format "yt-dlp -F '%s' && read -p 'Choose format: ' fmt && yt-dlp -f $fmt '%s'" url url)
-        'async-shell-buffer))))
-  "Alist of (label . command-or-function) for link handling.")
+       (ewm-launcher--async
+        (format "yt-dlp -F '%s' && read -p 'Choose format: ' fmt && yt-dlp -f $fmt '%s'" url url)))))
+  "Alist of (label . handler) for link handling.
+A handler is a function of the URL, a command string run in the background,
+or (async COMMAND) run in a buffer from `default-directory'.")
 
 (defun ewm-handle-link (url &rest _args)
   "Handle URL with selected action from `ewm-link-handlers'."
   (interactive (list (or (current-kill 0) (read-string "URL: "))))
   (let* ((choice  (completing-read "Open with: " (mapcar #'car ewm-link-handlers)))
          (handler (cdr (assoc choice ewm-link-handlers))))
-    (if (functionp handler)
-        (funcall handler url)
-      (ewm-launcher--execute (format "%s '%s'" handler url) 'start-process))))
+    (pcase handler
+      ((pred functionp) (funcall handler url))
+      (`(async ,cmd) (ewm-launcher--async (format "%s %s" cmd (shell-quote-argument url))))
+      (_ (ewm-launcher--run (format "%s %s" handler (shell-quote-argument url)))))))
+
+(defun ewm-link-handler-unified ()
+  "Select link from clipboard, browser history, bookmarks, or manual entry."
+  (interactive)
+  (let* ((clip (current-kill 0))
+         (url  (pcase (completing-read "Link source: "
+                                       (list (format "Clipboard: %s" clip)
+                                             "Firefox History" "Bookmarks" "Manual Entry"))
+                 ((pred (string-prefix-p "Clipboard:")) clip)
+                 ("Firefox History" (d/firefox-history-insert t))
+                 ("Bookmarks"       (d/insert-bookmark-link t))
+                 (_                 (read-string "URL: ")))))
+    (when url (ewm-handle-link url))))
 
 (defun ewm-link-handler-unified ()
   "Select link from clipboard, browser history, bookmarks, or manual entry."

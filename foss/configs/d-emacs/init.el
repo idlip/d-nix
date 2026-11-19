@@ -350,10 +350,14 @@ The DWIM behaviour of this command is as follows:
    ("M-." . embark-dwim) ("C-h B" . embark-bindings)
    ("C-h b" . embark-bindings) ("C-h M" . embark-bindings-in-keymap)
 
+   (:map embark-general-map
+         ("D" . d/sdcv)
+         ("=" . quick-calc))
    (:map embark-identifier-map
          ("!" . shell-command-on-region)
          ("ch" . color-name-to-hex)
          ("cr" . color-name-to-rgb)
+         ("D" . d/sdcv)
          ("(" . insert-parentheses)
          ("[" . insert-pair-map) )
    (:map embark-url-map
@@ -367,8 +371,10 @@ The DWIM behaviour of this command is as follows:
    (:map embark-region-map
          ("(" . insert-parentheses)
          ("[" . insert-pair-map)
+         ("D" . d/sdcv)
          ("=" . quick-calc))
    )
+
 
   :custom
   (prefix-help-command #'embark-prefix-help-command)
@@ -380,6 +386,26 @@ The DWIM behaviour of this command is as follows:
   )
 (add-to-list 'display-buffer-alist `("\\*\\(Embark\\|Completions\\).*\\*"
 									 nil (window-parameters (mode-line-format . none))))
+
+(defun d/sdcv (word)
+  "Look up WORD with sdcv and show the result in a read-only buffer."
+  (interactive
+   (list (string-trim
+          (read-string "sdcv: "
+                       (if (use-region-p)
+                           (buffer-substring-no-properties (region-beginning) (region-end))
+                         (thing-at-point 'word t))))))
+  (let ((buf (get-buffer-create "*sdcv*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (call-process "sdcv" nil t nil "-n" "--utf8-output" word))
+      (goto-char (point-min))
+      (special-mode)
+      (setq-local outline-regexp "-->"
+                  outline-minor-mode-cycle t)
+      (outline-minor-mode 1))
+    (pop-to-buffer buf)))
 
 (use-package embark-consult :defer t :hook (embark-collect-mode . consult-preview-at-point-mode))
 
@@ -417,7 +443,8 @@ The DWIM behaviour of this command is as follows:
                    (derived-mode . help-mode)
                    (derived-mode . term-mode) (derived-mode . compilation-mode)
                    (derived-mode . shell-mode) (derived-mode . grep-mode) (derived-mode . shell-command-mode)
-                   (derived-mode . Buffer-menu-mode) (derived-mode . log-view-mode))
+                   (derived-mode . Buffer-menu-mode) (derived-mode . log-view-mode)
+                   "\\*sdcv\\*")
                (display-buffer-reuse-mode-window display-buffer-at-bottom)
                (dedicated . t)
                (window-height . 0.3)

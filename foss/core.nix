@@ -319,6 +319,12 @@
     };
   }
   {
+    services.dictd = {
+      enable = true;
+      DBs = with pkgs.dictdDBs; [wordnet wiktionary];
+    };
+  };
+  {
     hardware = {
       uinput.enable = true;
       i2c.enable = true;
@@ -350,6 +356,7 @@
   {
     hardware.bluetooth = {
       enable = true;
+      powerOnBoot = false;
     };
     # services.blueman.enable = true;
   }

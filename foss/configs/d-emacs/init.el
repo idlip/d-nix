@@ -2,7 +2,7 @@
 
 (use-package package :if d/on-droid :ensure nil
   :custom
-  (use-package-always-ensure t)
+  (use-package-always-ensure nil)
   (package-archives
         '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
           ("nongnu" . "https://elpa.nongnu.org/nongnu/")
@@ -338,9 +338,11 @@ The DWIM behaviour of this command is as follows:
   :custom
   (completion-styles '(orderless basic))
   (completion-category-overrides '((file (styles basic partial-completion))))
-  (completion-ignore-case t)
-  (completion-pcm-leading-wildcard t)
-  (completion-category-defaults nil))
+  (completion-ignore-case t) (completion-pcm-leading-wildcard t)
+  (completion-category-defaults nil)
+  (orderless-matching-styles '(orderless-prefixes orderless-regexp))
+  (read-buffer-completion-ignore-case t) (read-file-name-completion-ignore-case t)
+  (orderless-smart-case nil))
 
 (use-package embark :defer t
   :bind
@@ -1339,11 +1341,19 @@ images."
     ))
 (global-set-key (kbd "C-x C-a C-o") #'d/org-activity)
 
+;;; Org agenda
+;; show agenda if idle to get back to tasks
+;; (run-with-idle-timer 600 t
+;;                      (lambda ()
+;;                        (unless (or (minibufferp) (derived-mode-p 'org-agenda-mode))
+;;                          (org-agenda nil "d"))))
 (use-package org-agenda :ensure nil :demand t
   :init (org-agenda nil "a") ;; open agenda as dashboard
   :bind ( ("C-c a" . org-agenda) ("M-j" . org-agenda)
           (:map org-agenda-mode-map
-                ("C-x C-k" . org-agenda-exit)))
+                ("C-x C-k" . org-agenda-exit)
+                ("n" . org-agenda-next-item)
+                ("p" . org-agenda-previous-item)))
 
   ;; :hook (org-agenda-finalize . org-agenda-entry-text-mode)
   :custom
@@ -1351,6 +1361,8 @@ images."
   (org-agenda-window-setup 'only-window)
   (org-agenda-span 1)
   (org-agenda-start-day "+0d")
+  (org-agenda-start-on-weekday nil)
+  (org-agenda-sticky t)                 ; one buffer per view, M-j returns instantly
   (org-agenda-current-time-string "← now ───────────────────────────────────────────────")
   (org-agenda-time-grid '((daily today require-timed) (1100 1500 1800 2100) " :: " "┄┄┄┄┄┄"))
   (org-agenda-prefix-format
@@ -1359,19 +1371,47 @@ images."
      (tags . " %i %-12:c")
      (search . " %i %-12:c")))
 
+  ;; Hide noise and duplicates (from Prot's agenda settings)
+  (org-agenda-skip-scheduled-if-done t)
+  (org-agenda-skip-deadline-if-done t)
+  (org-agenda-skip-scheduled-if-deadline-is-shown t)
+  (org-agenda-skip-timestamp-if-deadline-is-shown t)
+  (org-agenda-skip-deadline-prewarning-if-scheduled 1)
+  (org-agenda-skip-comment-trees t)
+  (org-agenda-todo-ignore-scheduled 'future) ; keep later-scheduled items out of TODO blocks
+  (org-agenda-todo-ignore-deadlines 'far)
+  (org-agenda-dim-blocked-tasks t)
+
+  ;; Ordering and display
+  (org-agenda-sorting-strategy
+   '((agenda habit-down time-up priority-down category-keep)
+     (todo priority-down category-keep)
+     (tags priority-down category-keep)
+     (search category-keep)))
+  (org-agenda-sort-notime-is-late t)
+  (org-agenda-show-future-repeats 'next)
+  (org-agenda-move-date-from-past-immediately-to-today t)
+  (org-agenda-time-leading-zero t)
+  (org-agenda-default-appointment-duration 60)
+  (org-agenda-tags-column 0)
+
+  ;; Logging and clock views (press `l' in the agenda)
+  (org-agenda-log-mode-items '(closed clock))
+  (org-agenda-clockreport-parameter-plist '(:link t :maxlevel 2))
+
   (org-agenda-files
    '("~/d-sync/notes/d-brain.org"
      "~/d-sync/notes/inbox.org" "~/d-sync/notes/foss.org"
      ;; "~/d-git/d-nix/d-setup.org"
-     ;; "~/d-git/d-site/README.org"
+     ;; "~/d-git/d-site/README.md"
      ))
 
   (org-agenda-custom-commands
-   '(;; Default dashboard — opens on startup
+   '(;; Default dashboard, opens on startup
      ("A" "Today"
       ((agenda "" ((org-agenda-span 1)))))
 
-     ;; Pure work view —  during work hours
+     ;; Pure work view during work hours
      ("d" "Dashboard"
       ((agenda ""
                ((org-agenda-span 1)))
@@ -1383,7 +1423,8 @@ images."
 
      ;; Sunday ritual
      ("w" "Weekly Review"
-      ((agenda "" ((org-agenda-span 7)))
+      ((agenda "" ((org-agenda-span 7)
+                   (org-agenda-show-all-dates t)))
        (todo "WAIT" ((org-agenda-overriding-header "Still Waiting")))
        (todo "SKIP" ((org-agenda-max-entries 10)
                      (org-agenda-overriding-header "Someday / Skipped")))))
@@ -1394,28 +1435,18 @@ images."
        (todo "TODO" ((org-agenda-max-entries 20)))))))
   )
 
-(defvar d/capture-blog-title "")
-(defvar d/capture-blog-filename "")
-
 (use-package org-capture :ensure nil :after org
   :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-k" . org-capture)
-          ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
+          ("C-c j" . (lambda () (interactive) (org-capture nil "e"))))
   :custom
   ;; I use tempel template names here, so M-+ inserts in buffer for whole template
   (org-capture-templates
-   `(("j" "Quick → foss"       entry (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
-     ("f" "FOSS")
-     ("ft" "FOSS Task"         entry (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
-     ("fm" "FOSS Meeting"      entry (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
-     ("fs" "FOSS Standup"      entry (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
-     ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
-     ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
-     ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-     ("d" "D Brain")
-     ("dn"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
-     ("dj"  "D Brain"           entry (file+olp+datetree "d-brain.org") "daily-journal%?"   :empty-lines 1)
-     ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
-     ("b"  "Blog")
+   `(("f" "Work → foss"      entry (file+olp+datetree "foss.org")    "entry%?"    :empty-lines 1)
+     ("d" "Brain → brain"     entry (file+olp+datetree "d-brain.org") "entry%?"    :empty-lines 1)
+     ("i" "Inbox"             plain (file "inbox.org")                "inbox-entry%?" :empty-lines 1)
+     ("w" "Weekly Review"     entry (file+olp+datetree "d-brain.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
+     ("c" "Consume (book/media)" entry (file+olp+datetree "d-brain.org") "consume%?" :empty-lines 1 :jump-to-captured t)
+     ("b" "Blog")
      ("bb" "Blog Post"         plain (file ,(lambda ()
                                               (setq d/capture-blog-title    (read-string "Post title: "))
                                               (setq d/capture-blog-filename (read-string "Filename (no .org): "))
@@ -1423,17 +1454,8 @@ images."
                                                                 "~/d-git/d-site/content/posts/")))
       "blog-post%?" :jump-to-captured t :empty-lines-after 1)
      ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-     ("bp" "Blog Resource"         plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
-     ("fw" "FOSS Engineering")
-     ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
-     ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
-     ("fww" "Weekly Review"    entry (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
-     ("n"  "Notes")
-     ("nt" "TIL"               entry (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
-     ("nr" "Reading Note"      entry (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
-     ("na" "Atomic Note"       entry (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
-     ("m"  "Media"             entry (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
-     ("c"  "Contact"           plain (file "contacts.org")             "* contact%?")
+     ("bp" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+     ("x"  "Contact"          plain (file "contacts.org")             "* contact%?")
      ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
 
 (use-package org-src :ensure nil :after org
@@ -1533,37 +1555,85 @@ absolute path. Finally load eglot."
           org-super-links-link-prefix 'org-super-links-link-prefix-timestamp
           org-super-links-backlink-into-drawer "CITATION"))
 
+;;; Appt :: every timed task warns 1 hour ahead, refreshed on change instead of only by timer
 (use-package appt :ensure nil :demand t
   :custom
   (appt-disp-window-function #'appt-org-notify)
-  (appt-message-warning-time (* 2 30))
+  (appt-message-warning-time 60)   ; default warning for every task
+  (appt-display-interval 10)       ; repeat every 10 min inside the hour, not every 3
+  (appt-display-mode-line t)
+  (appt-display-diary nil)
+  (appt-audible nil)
   :config
   (define-advice appt-activate (:after (&optional _arg) hold-your-horses)
     "`appt-activate' is too eager, rein it in."
     (remove-hook 'write-file-functions #'appt-update-list)
     (when (timerp appt-timer)
-      (timer-set-time appt-timer (current-time) 600)))
+      (timer-set-time appt-timer (current-time) 60)))
 
-  (define-advice appt-check (:before (&optional _force) from-org-agenda)
-    "Read events from Org agenda if possible."
-    (and (featurep 'org-agenda)
-         (ignore-errors
-           (let ((inhibit-message t))
-             (org-agenda-to-appt t)))))
+  (defun d/org-agenda-to-appt ()
+    "Rebuild the appt list from the Org agenda files."
+    (when (featurep 'org-agenda)
+      (ignore-errors
+        (let ((inhibit-message t))
+          (org-agenda-to-appt :refresh)))))
 
-  (appt-activate 1))
+  ;; Refresh right after anything that can change a timed entry (Prot's approach).
+  (dolist (hook '(org-capture-after-finalize-hook
+                  org-after-todo-state-change-hook
+                  org-agenda-after-show-hook))
+    (add-hook hook #'d/org-agenda-to-appt))
+
+  (defun d/org-agenda-to-appt-advice (&rest _) (d/org-agenda-to-appt))
+  (dolist (fn '(org-agenda-schedule org-agenda-deadline org-agenda-todo
+                org-agenda-archive org-archive-subtree
+                org-schedule org-deadline))
+    (advice-add fn :after #'d/org-agenda-to-appt-advice))
+
+  ;; Slow safety net for edits made outside Emacs (Syncthing changes to d-sync/notes).
+  (run-with-timer 600 600 #'d/org-agenda-to-appt)
+
+  (appt-activate 1)
+  (with-eval-after-load 'org-agenda
+    (d/org-agenda-to-appt)))
+
+(defvar d/appt-last-notified (make-hash-table :test 'equal))
 
 (use-package notifications :ensure nil :config
   (defun appt-org-notify (remaining _new-time msg)
     (let ((notif (if d/on-droid
                      #'android-notifications-notify
-                   #'notifications-notify)))
-      (dolist (m (if (listp msg) msg (list msg)))
-        (funcall notif
-                 :body (format "In %s minutes" remaining)
-                 :title (substring-no-properties m)
-                 :timeout 0
-                 :urgency 'critical)))))
+                   #'notifications-notify))
+          (i 0))
+      ;; `remaining' and `msg' are lists when several tasks are due together
+      (cl-mapc
+       (lambda (m mins)
+         (let ((key (substring-no-properties m)))
+           ;; at most one notification per task every 10 min, whatever calls us
+           (when (> (- (float-time) (gethash key d/appt-last-notified 0)) 600)
+             (puthash key (float-time) d/appt-last-notified)
+             ;; one at a time, 20s apart, instead of all at once
+             (run-at-time (* (cl-incf i) 20) nil notif
+                          :body (if (eql mins 0) "Now" (format "In %s minutes" mins))
+                          :title key
+                          :timeout 0
+                          :urgency 'critical))))
+       (if (listp msg) msg (list msg))
+       (if (listp remaining) remaining (list remaining))))))
+
+;;; Digest reminders for tasks without a clock time (appt ignores those)
+(defun d/due-today-digest ()
+  (when-let* ((tasks (org-ql-select (org-agenda-files)
+                       '(and (todo) (or (scheduled :to today) (deadline :to today)))
+                       :action '(org-get-heading t t t t))))
+    (seq-do-indexed
+     (lambda (task i)
+       (run-at-time (* i 20) nil #'notifications-notify :title "Due today" :body task
+                    :timeout 0 :urgency 'critical))
+     tasks)))
+
+(dolist (time '("12:00" "15:00" "18:00")) ; or '("09:00" "13:00" "17:00" "21:00") for every 4 hours
+  (run-at-time time 86400 #'d/due-today-digest))
 
 (use-package ox :after org
   :custom (org-export-backends '(org odt md man latex icalendar html ascii)))
@@ -1676,8 +1746,8 @@ absolute path. Finally load eglot."
 
   :config
   (defun ewm--spawn (cmd)
-    "Return a command that runs CMD via `ewm-launcher--execute' as a spawn."
-    (lambda () (interactive) (ewm-launcher--execute cmd 'start-process)))
+    "Return a command that runs CMD via `ewm-launcher--run' as a spawn."
+    (lambda () (interactive) (ewm-launcher--run cmd)))
 
   (define-keymap :keymap ewm-mode-map
     "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
@@ -1727,6 +1797,7 @@ absolute path. Finally load eglot."
     "s-T"        (ewm--spawn "noctalia msg panel-toggle control-center notifications")
     "s-<f5>"     (ewm--spawn "noctalia msg wallpaper-random")
     "s-<delete>" (ewm--spawn "noctalia msg plugin noctalia/screen_recorder:service all stop"))
+
 
   (ewm--define-action ewm-screenshot
     (spawn :command ("noctalia" "msg" "screenshot-region"))

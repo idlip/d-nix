@@ -1,6 +1,6 @@
 #+TITLE: Nix Organized with Emacs!
 #+AUTHOR: Dilip
-#+STARTUP: overview
+# #+STARTUP: overview
 #+OPTIONS: toc:3 num:nil author:nil
 #+PROPERTY: header-args :noweb yes :results silent :tangle-mode (identity #o444) :mkdirp yes
 #+TODO: TODO(t) ONGO(o) WAIT(w) | DONE(d) SKIP(s)
@@ -871,6 +871,26 @@ Shelves (level 1 headings) group tools by area: Foundation, System services, Des
     }
   #+end_src
 
+
+** Dictd
+:PROPERTIES:
+:CUSTOM_ID: dictd
+:UPSTREAM: https://wiki.archlinux.org/title/Dictd
+:header-args: :noweb-ref os-nixos
+:END:
+- Why :: Dictionary local service for emacs
+- Links :: 
+
+*** Config
+#+begin_src nix
+  {
+    services.dictd = {
+      enable = true;
+      DBs = with pkgs.dictdDBs; [wordnet wiktionary];
+    };
+  };
+#+end_src
+
 * Desktop
 ** Graphics and audio
 :PROPERTIES:
@@ -928,6 +948,7 @@ Pipewire setup, just these lines enough to make sane default for it
     {
       hardware.bluetooth = {
         enable = true;
+        powerOnBoot = false;
       };
       # services.blueman.enable = true;
     }
@@ -2684,12 +2705,12 @@ Pipewire setup, just these lines enough to make sane default for it
 :header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
 :END:
 - If melpa is required
-  #+begin_src emacs-lisp
+  #+begin_src emacs-lisp :lexical t
     ;; -*- lexical-binding: t; -*-
 
     (use-package package :if d/on-droid :ensure nil
       :custom
-      (use-package-always-ensure t)
+      (use-package-always-ensure nil)
       (package-archives
             '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
               ("nongnu" . "https://elpa.nongnu.org/nongnu/")
@@ -3205,9 +3226,11 @@ Pipewire setup, just these lines enough to make sane default for it
       :custom
       (completion-styles '(orderless basic))
       (completion-category-overrides '((file (styles basic partial-completion))))
-      (completion-ignore-case t)
-      (completion-pcm-leading-wildcard t)
-      (completion-category-defaults nil))
+      (completion-ignore-case t) (completion-pcm-leading-wildcard t)
+      (completion-category-defaults nil)
+      (orderless-matching-styles '(orderless-prefixes orderless-regexp))
+      (read-buffer-completion-ignore-case t) (read-file-name-completion-ignore-case t)
+      (orderless-smart-case nil))
   #+end_src
 
 *** Embark
@@ -3479,99 +3502,14 @@ Pipewire setup, just these lines enough to make sane default for it
   Single source of truth anywhere.
   
 #+begin_src emacs-lisp
-  (foss-quick
-   ;; "* "
-   (format-time-string "%H:%M") " " p > " :z@seed:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":END:" n
-   q)
-
-  (foss-task
-   ;; :doc "TODO with effort + scheduled date"
-   "TODO " (r "Task title" task) " :foss@task:" n
-   "SCHEDULED: " (format-time-string "<%Y-%m-%d %a>") n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":END:" n
-   q)
-
-  (foss-meeting
-   ;; :doc "Meeting with agenda, notes, action items"
-   (p "Meeting title" title) " :foss@meeting:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
-   ":ATTENDEES: " p n
-   ":END:" n n
-   "+ *Agenda*" n
-   p n n
-   "+ *Notes*" n
-   r n n
-   "+ *Action Items*" n
-   "- [ ] " q)
-
-  (foss-standup
-   (format-time-string "%H:%M") " Standup :foss@checkin:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":END:" n n
-   "- Yesterday :: " p n
-   "- Today :: " p n
-   "- Blocker :: " q)
-
-  (foss-log
-   (format-time-string "%H:%M") " " p " :foss@log:" n
+  ;; Universal capture
+  (entry
+   (format-time-string "%H:%M") " " (p "What" what) "  :" (p (completing-read "Tag: " org-current-tag-alist) tag) ":" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
    ":END:" n
    r n
    q)
-
-  (foss-decision
-   (p "Decision" decision) " :foss@decision:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
-   ":END:" n n
-   "- Chosen ::           " p n n
-   "- Reasons ::          " p n
-   "- Tradeoff accepted :: " q)
-
-  (foss-1on1
-   (format-time-string "%H:%M") " 1-on-1 Call Rahul  :foss@checkin:foss@meeting:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":DATE:     " (format-time-string "[%Y-%m-%d %a %H:%M]") n
-   ":END:" n n
-   "+ *Progress I Shared*" n
-   "- " p n n
-   "+ *Tasks Assigned*" n
-   "- [ ] " p n
-   "- [ ] " p n
-   "- [ ] " p n n
-   "+ *ASAP / Priorities Discussed*" n
-   "- " p n n
-   "+ *Changes Required*" n
-   "- " p n q)
-
-  (brain-entry
-   (format-time-string "%H:%M") " " p "  :" (p "tag") ":" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":END:" n
-   r n
-   q)
-  (daily-journal
-   (format-time-string "%H:%M") " - #" (format-time-string "%j") " Day :j@daily:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":END:" n n
-   "- TODO :: " p n
-   "- ONGO :: " p n
-   "- WAIT :: " p n
-   "- DONE :: " p n
-   "- SKIP :: " n r q)
 
   (inbox-entry
     p "  :z@seed:" n
@@ -3583,7 +3521,7 @@ Pipewire setup, just these lines enough to make sane default for it
   (blog-post
    "#+title: " (identity d/capture-blog-title) n
    "#+date: " (format-time-string "%Y-%m-%d") n
-   "#+tags[]: " p n
+   "#+tags: " p n
    "#+draft: true" n n
    q)
 
@@ -3592,47 +3530,16 @@ Pipewire setup, just these lines enough to make sane default for it
 
   (blog-resource
    "- [ ] " (format-time-string "[%Y-%m-%d %a] ") p  n)
-#+end_src
 
-- Additional templates based on context
-#+begin_src emacs-lisp
-  ;; Book / article reading note — use when starting to read something
-  (read-note
-   ;; :doc "Book / article reading note"
-   "* " (p "Title" title) " :t@read:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":AUTHOR:   " p n
-   ":URL:      " p n
-   ":STARTED:  " (format-time-string "[%Y-%m-%d %a]") n
-   ":END:" n n
-   "+ *Key Ideas*" n
-   "- " p n n
-   "+ *Quotes*" n
-   "#+begin_quote" n
-   r> n
-   "#+end_quote" n n
-   "+ *My Reaction*" n
-   q)
-
-  ;; Atomic note — one idea, self-contained, good for things worth keeping
-  (atomic-note
-   ;; :doc "One self-contained idea, worth keeping"
-   "* " (p "One-line idea title" title) n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":CREATED:  " (format-time-string "[%Y-%m-%d %a %H:%M]") n
-   ":END:" n n
-   r n n
-   "+ *Why This Matters*" n
-   q)
-
-  ;; Weekly review — Sunday ritual
+  ;; Weekly review -- Sunday ritual, closes the loop against last week's stated focus
   (weekly-review
-   "* " (format-time-string "Week %W review — %Y-%m-%d") " :foss@log:" n
+   "* " (format-time-string "Week %W review :: %Y-%m-%d") "  :review@weekly:" n
    ":PROPERTIES:" n
    ":ID:       " (org-id-new) n
+   ":WEEK:     " (format-time-string "%Y-W%W") n
    ":END:" n n
+   "+ *Follow-through on Last Week's Focus*" n
+   "- " p n n
    "+ *Shipped / Done*" n
    "- " p n n
    "+ *Incomplete / Rolled Over*" n
@@ -3644,55 +3551,54 @@ Pipewire setup, just these lines enough to make sane default for it
    "+ *Next Week Focus*" n
    "- " q)
 
-  ;; Bug / issue investigation log — captures reproduce steps + root cause
-  (bug-log
-   ;; :doc "Bug investigation — reproduce, root cause, fix"
-   "* " (p "Bug title" bug) " :foss@frappe:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
-   ":END:" n n
-   "- Reproduced :: " p n n
-   "- Root cause :: " p n n
-   "- Fix ::        " p n n
-   "#+begin_src " (p (completing-read "Lang: " '("python" "javascript" "sql" "bash" "elisp")) lang noinsert) n
-   r> n
-   "#+end_src" n n
-   "- Status :: " q)
-
-  ;; TIL — Today I Learned, quick insight capture
-  (til
-   ;; :doc "Today I Learned — quick insight capture"
-   "* TIL: " (r "insight title") " :foss@log:" n
-   ":PROPERTIES:" n
-   ":ID:       " (org-id-new) n
-   ":DATE:     " (format-time-string "[%Y-%m-%d %a]") n
-   ":END:" n
-   p n n
-   "- Source :: " q)
-
-  (media
-   ;; :doc "Anime / manga / movie / series / kdrama review entry"
-   (p (completing-read "Type: " '("anime" "manga" "light-novel" "kdrama" "movie" "series")) type noinsert)
-   (p (completing-read "Status: " '("watching" "reading" "completed" "dropped" "on-hold" "plan-to-watch")) status noinsert)
+  ;;book, article, anime, manga, show. One shape, pick the type.
+  (consume
+   (p (completing-read "Type: " '("book" "article" "anime" "manga" "light-novel" "kdrama" "movie" "series")) type noinsert)
+   (p (completing-read "Status: " '("plan" "in-progress" "on-hold" "dropped" "completed")) status noinsert)
    "* " (p "Title" title) "  :" (s type) ":" n
    ":PROPERTIES:" n
-   ":ID:          " (org-id-new) n
-   ":TYPE:        " (s type) n
-   ":STATUS:      " (s status) n
-   ":RATING:      " (p "10 scale") n
-   ":EPISODES:    " p n
-   ":TMDB:        " p n
-   ":SOURCE:      " p n
-   ":STARTED:     " (format-time-string "[%Y-%m-%d %a]") n
-   ":FINISHED:    " p n
+   ":ID:        " (org-id-new) n
+   ":TYPE:      " (s type) n
+   ":STATUS:    " (s status) n
+   ":AUTHOR:    " p n
+   ":URL:       " p n
+   ":EPISODES:  " p n
+   ":SOURCE:    " p n
+   ":RATING:    " p n
+   ":STARTED:   " (format-time-string "[%Y-%m-%d %a]") n
+   ":FINISHED:  " p n
    ":END:" n n
-   "+ *First Impression*" n r n n
+   "+ *Key Ideas / First Impression*" n r n n
+   "+ *Quotes / Notable Moments*" n "- " p n n
    "+ *What I Liked*" n "- " p n n
    "+ *What I Disliked*" n "- " p n n
-   "+ *Favourite Moments / Scenes*" n "- " p n n
-   "+ *Characters*" n "- " p n n
+   "+ *Characters / People*" n "- " p n n
    "+ *Overall Verdict*" n q)
+
+  (shelf
+   "* " (p "Shelf title" shelf) n
+   "- " r n n)
+
+  ;; for d-setup.org file
+  (tool
+   (p (completing-read "Collector: " '(":noweb-ref os-nixos" ":noweb-ref hm-homemanager" ":noweb-ref glide-browser" ":tangle
+    foss/configs/d-emacs/init.el")) target noinsert)
+   (p (completing-read "Lang: " '("nix" "emacs-lisp" "js" "conf" "toml" "css" "lua")) lang noinsert)
+   "** " (p "Tool or feature" title) n
+   ":PROPERTIES:" n
+   ":CUSTOM_ID: " (p "slug" slug) n
+   ":UPSTREAM: " (p "https://") n
+   ":header-args: " (s target) n
+   ":END:" n
+   "- Why :: " (p "what it is for on this laptop") n
+   "- Links :: [[" (p "https://" url) "][" (p "label") "]]" n
+   "*** Config" n
+   "#+begin_src " (s lang) n> r> n "#+end_src" n)
+
+  (sub
+   "*** " (p "Sub-feature" sub) n
+   "- " p n
+   "#+begin_src " (p "nix" lang) n> r> n "#+end_src" n)
 #+end_src
 
 **** markdown-templates
@@ -4534,6 +4440,8 @@ to get bash alias to eshell way
 :header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
 :END:
 - Legit Emacs works very well on Android.
+- https://ftp.gnu.org/gnu/emacs/android/README
+- Use termux apk build and read that for more info
 
   #+begin_src emacs-lisp
     ;; access phone storage as default
@@ -5395,11 +5303,19 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 - Agenda to GTD and manage tasks.
 
   #+begin_src emacs-lisp
+    ;;; Org agenda
+    ;; show agenda if idle to get back to tasks
+    ;; (run-with-idle-timer 600 t
+    ;;                      (lambda ()
+    ;;                        (unless (or (minibufferp) (derived-mode-p 'org-agenda-mode))
+    ;;                          (org-agenda nil "d"))))
     (use-package org-agenda :ensure nil :demand t
       :init (org-agenda nil "a") ;; open agenda as dashboard
       :bind ( ("C-c a" . org-agenda) ("M-j" . org-agenda)
               (:map org-agenda-mode-map
-                    ("C-x C-k" . org-agenda-exit)))
+                    ("C-x C-k" . org-agenda-exit)
+                    ("n" . org-agenda-next-item)
+                    ("p" . org-agenda-previous-item)))
 
       ;; :hook (org-agenda-finalize . org-agenda-entry-text-mode)
       :custom
@@ -5407,6 +5323,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (org-agenda-window-setup 'only-window)
       (org-agenda-span 1)
       (org-agenda-start-day "+0d")
+      (org-agenda-start-on-weekday nil)
+      (org-agenda-sticky t)                 ; one buffer per view, M-j returns instantly
       (org-agenda-current-time-string "← now ───────────────────────────────────────────────")
       (org-agenda-time-grid '((daily today require-timed) (1100 1500 1800 2100) " :: " "┄┄┄┄┄┄"))
       (org-agenda-prefix-format
@@ -5415,19 +5333,47 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
          (tags . " %i %-12:c")
          (search . " %i %-12:c")))
 
+      ;; Hide noise and duplicates (from Prot's agenda settings)
+      (org-agenda-skip-scheduled-if-done t)
+      (org-agenda-skip-deadline-if-done t)
+      (org-agenda-skip-scheduled-if-deadline-is-shown t)
+      (org-agenda-skip-timestamp-if-deadline-is-shown t)
+      (org-agenda-skip-deadline-prewarning-if-scheduled 1)
+      (org-agenda-skip-comment-trees t)
+      (org-agenda-todo-ignore-scheduled 'future) ; keep later-scheduled items out of TODO blocks
+      (org-agenda-todo-ignore-deadlines 'far)
+      (org-agenda-dim-blocked-tasks t)
+
+      ;; Ordering and display
+      (org-agenda-sorting-strategy
+       '((agenda habit-down time-up priority-down category-keep)
+         (todo priority-down category-keep)
+         (tags priority-down category-keep)
+         (search category-keep)))
+      (org-agenda-sort-notime-is-late t)
+      (org-agenda-show-future-repeats 'next)
+      (org-agenda-move-date-from-past-immediately-to-today t)
+      (org-agenda-time-leading-zero t)
+      (org-agenda-default-appointment-duration 60)
+      (org-agenda-tags-column 0)
+
+      ;; Logging and clock views (press `l' in the agenda)
+      (org-agenda-log-mode-items '(closed clock))
+      (org-agenda-clockreport-parameter-plist '(:link t :maxlevel 2))
+
       (org-agenda-files
        '("~/d-sync/notes/d-brain.org"
          "~/d-sync/notes/inbox.org" "~/d-sync/notes/foss.org"
          ;; "~/d-git/d-nix/d-setup.org"
-         ;; "~/d-git/d-site/README.org"
+         ;; "~/d-git/d-site/README.md"
          ))
 
       (org-agenda-custom-commands
-       '(;; Default dashboard — opens on startup
+       '(;; Default dashboard, opens on startup
          ("A" "Today"
           ((agenda "" ((org-agenda-span 1)))))
 
-         ;; Pure work view —  during work hours
+         ;; Pure work view during work hours
          ("d" "Dashboard"
           ((agenda ""
                    ((org-agenda-span 1)))
@@ -5439,7 +5385,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
          ;; Sunday ritual
          ("w" "Weekly Review"
-          ((agenda "" ((org-agenda-span 7)))
+          ((agenda "" ((org-agenda-span 7)
+                       (org-agenda-show-all-dates t)))
            (todo "WAIT" ((org-agenda-overriding-header "Still Waiting")))
            (todo "SKIP" ((org-agenda-max-entries 10)
                          (org-agenda-overriding-header "Someday / Skipped")))))
@@ -5455,28 +5402,18 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 - Take smart notes. First thing is to Capture then do anything.
 
   #+begin_src emacs-lisp
-    (defvar d/capture-blog-title "")
-    (defvar d/capture-blog-filename "")
-
     (use-package org-capture :ensure nil :after org
       :bind  (("C-c c" . org-capture) ("C-x j" . org-capture) ("M-k" . org-capture)
-              ("C-c j" . (lambda () (interactive) (org-capture nil "j"))))
+              ("C-c j" . (lambda () (interactive) (org-capture nil "e"))))
       :custom
       ;; I use tempel template names here, so M-+ inserts in buffer for whole template
       (org-capture-templates
-       `(("j" "Quick → foss"       entry (file+olp+datetree "foss.org")    "foss-quick%?"    :empty-lines 1)
-         ("f" "FOSS")
-         ("ft" "FOSS Task"         entry (file+olp+datetree "foss.org")    "foss-task%?"     :empty-lines 1)
-         ("fm" "FOSS Meeting"      entry (file+olp+datetree "foss.org")    "foss-meeting%?"  :empty-lines 1)
-         ("fs" "FOSS Standup"      entry (file+olp+datetree "foss.org")    "foss-standup%?"  :empty-lines 1)
-         ("fl" "FOSS Log"          entry (file+olp+datetree "foss.org")    "foss-log%?"      :empty-lines 1)
-         ("fd" "FOSS Decision"     entry (file+olp+datetree "foss.org")    "foss-decision%?" :empty-lines 1)
-         ("f1" "FOSS 1-on-1"       entry (file+olp+datetree "foss.org")    "foss-1on1%?"     :empty-lines 1 :jump-to-captured t)
-         ("d" "D Brain")
-         ("dn"  "D Brain"           entry (file+olp+datetree "d-brain.org") "brain-entry%?"   :empty-lines 1)
-         ("dj"  "D Brain"           entry (file+olp+datetree "d-brain.org") "daily-journal%?"   :empty-lines 1)
-         ("i"  "Inbox"             plain (file "inbox.org")                "inbox-entry%?"   :empty-lines 1)
-         ("b"  "Blog")
+       `(("f" "Work → foss"      entry (file+olp+datetree "foss.org")    "entry%?"    :empty-lines 1)
+         ("d" "Brain → brain"     entry (file+olp+datetree "d-brain.org") "entry%?"    :empty-lines 1)
+         ("i" "Inbox"             plain (file "inbox.org")                "inbox-entry%?" :empty-lines 1)
+         ("w" "Weekly Review"     entry (file+olp+datetree "d-brain.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
+         ("c" "Consume (book/media)" entry (file+olp+datetree "d-brain.org") "consume%?" :empty-lines 1 :jump-to-captured t)
+         ("b" "Blog")
          ("bb" "Blog Post"         plain (file ,(lambda ()
                                                   (setq d/capture-blog-title    (read-string "Post title: "))
                                                   (setq d/capture-blog-filename (read-string "Filename (no .org): "))
@@ -5484,17 +5421,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                                                                     "~/d-git/d-site/content/posts/")))
           "blog-post%?" :jump-to-captured t :empty-lines-after 1)
          ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-         ("bp" "Blog Resource"         plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
-         ("fw" "FOSS Engineering")
-         ("fwb" "Bug Log"          entry (file+olp+datetree "foss.org")    "bug-log%?"       :empty-lines 1)
-         ("fwp" "PR Review"        entry (file+olp+datetree "foss.org")    "pr-review%?"     :empty-lines 1)
-         ("fww" "Weekly Review"    entry (file+olp+datetree "foss.org")    "weekly-review%?" :empty-lines 1 :jump-to-captured t)
-         ("n"  "Notes")
-         ("nt" "TIL"               entry (file+olp+datetree "d-brain.org") "til%?"           :empty-lines 1)
-         ("nr" "Reading Note"      entry (file+olp+datetree "d-brain.org") "read-note%?"     :empty-lines 1 :jump-to-captured t)
-         ("na" "Atomic Note"       entry (file+olp+datetree "d-brain.org") "atomic-note%?"   :empty-lines 1)
-         ("m"  "Media"             entry (file+olp+datetree "d-brain.org") "media%?"         :empty-lines 1 :jump-to-captured t)
-         ("c"  "Contact"           plain (file "contacts.org")             "* contact%?")
+         ("bp" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+         ("x"  "Contact"          plain (file "contacts.org")             "* contact%?")
          ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
   #+end_src
 
@@ -5631,37 +5559,85 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 - =appt= library to run timer on appointments in diary or org-agenda.
 
 #+begin_src emacs-lisp
+  ;;; Appt :: every timed task warns 1 hour ahead, refreshed on change instead of only by timer
   (use-package appt :ensure nil :demand t
     :custom
     (appt-disp-window-function #'appt-org-notify)
-    (appt-message-warning-time (* 2 30))
+    (appt-message-warning-time 60)   ; default warning for every task
+    (appt-display-interval 10)       ; repeat every 10 min inside the hour, not every 3
+    (appt-display-mode-line t)
+    (appt-display-diary nil)
+    (appt-audible nil)
     :config
     (define-advice appt-activate (:after (&optional _arg) hold-your-horses)
       "`appt-activate' is too eager, rein it in."
       (remove-hook 'write-file-functions #'appt-update-list)
       (when (timerp appt-timer)
-        (timer-set-time appt-timer (current-time) 600)))
+        (timer-set-time appt-timer (current-time) 60)))
 
-    (define-advice appt-check (:before (&optional _force) from-org-agenda)
-      "Read events from Org agenda if possible."
-      (and (featurep 'org-agenda)
-           (ignore-errors
-             (let ((inhibit-message t))
-               (org-agenda-to-appt t)))))
+    (defun d/org-agenda-to-appt ()
+      "Rebuild the appt list from the Org agenda files."
+      (when (featurep 'org-agenda)
+        (ignore-errors
+          (let ((inhibit-message t))
+            (org-agenda-to-appt :refresh)))))
 
-    (appt-activate 1))
+    ;; Refresh right after anything that can change a timed entry (Prot's approach).
+    (dolist (hook '(org-capture-after-finalize-hook
+                    org-after-todo-state-change-hook
+                    org-agenda-after-show-hook))
+      (add-hook hook #'d/org-agenda-to-appt))
+
+    (defun d/org-agenda-to-appt-advice (&rest _) (d/org-agenda-to-appt))
+    (dolist (fn '(org-agenda-schedule org-agenda-deadline org-agenda-todo
+                  org-agenda-archive org-archive-subtree
+                  org-schedule org-deadline))
+      (advice-add fn :after #'d/org-agenda-to-appt-advice))
+
+    ;; Slow safety net for edits made outside Emacs (Syncthing changes to d-sync/notes).
+    (run-with-timer 600 600 #'d/org-agenda-to-appt)
+
+    (appt-activate 1)
+    (with-eval-after-load 'org-agenda
+      (d/org-agenda-to-appt)))
+
+  (defvar d/appt-last-notified (make-hash-table :test 'equal))
 
   (use-package notifications :ensure nil :config
     (defun appt-org-notify (remaining _new-time msg)
       (let ((notif (if d/on-droid
                        #'android-notifications-notify
-                     #'notifications-notify)))
-        (dolist (m (if (listp msg) msg (list msg)))
-          (funcall notif
-                   :body (format "In %s minutes" remaining)
-                   :title (substring-no-properties m)
-                   :timeout 0
-                   :urgency 'critical)))))
+                     #'notifications-notify))
+            (i 0))
+        ;; `remaining' and `msg' are lists when several tasks are due together
+        (cl-mapc
+         (lambda (m mins)
+           (let ((key (substring-no-properties m)))
+             ;; at most one notification per task every 10 min, whatever calls us
+             (when (> (- (float-time) (gethash key d/appt-last-notified 0)) 600)
+               (puthash key (float-time) d/appt-last-notified)
+               ;; one at a time, 20s apart, instead of all at once
+               (run-at-time (* (cl-incf i) 20) nil notif
+                            :body (if (eql mins 0) "Now" (format "In %s minutes" mins))
+                            :title key
+                            :timeout 0
+                            :urgency 'critical))))
+         (if (listp msg) msg (list msg))
+         (if (listp remaining) remaining (list remaining))))))
+
+  ;;; Digest reminders for tasks without a clock time (appt ignores those)
+  (defun d/due-today-digest ()
+    (when-let* ((tasks (org-ql-select (org-agenda-files)
+                         '(and (todo) (or (scheduled :to today) (deadline :to today)))
+                         :action '(org-get-heading t t t t))))
+      (seq-do-indexed
+       (lambda (task i)
+         (run-at-time (* i 20) nil #'notifications-notify :title "Due today" :body task
+                      :timeout 0 :urgency 'critical))
+       tasks)))
+
+  (dolist (time '("12:00" "15:00" "18:00")) ; or '("09:00" "13:00" "17:00" "21:00") for every 4 hours
+    (run-at-time time 86400 #'d/due-today-digest))
 #+end_src
 
 *** org-export
@@ -5848,8 +5824,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
       :config
       (defun ewm--spawn (cmd)
-        "Return a command that runs CMD via `ewm-launcher--execute' as a spawn."
-        (lambda () (interactive) (ewm-launcher--execute cmd 'start-process)))
+        "Return a command that runs CMD via `ewm-launcher--run' as a spawn."
+        (lambda () (interactive) (ewm-launcher--run cmd)))
 
       (define-keymap :keymap ewm-mode-map
         "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
@@ -5899,6 +5875,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
         "s-T"        (ewm--spawn "noctalia msg panel-toggle control-center notifications")
         "s-<f5>"     (ewm--spawn "noctalia msg wallpaper-random")
         "s-<delete>" (ewm--spawn "noctalia msg plugin noctalia/screen_recorder:service all stop"))
+
 
       (ewm--define-action ewm-screenshot
         (spawn :command ("noctalia" "msg" "screenshot-region"))

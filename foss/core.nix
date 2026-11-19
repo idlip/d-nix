@@ -319,12 +319,6 @@
     };
   }
   {
-    services.dictd = {
-      enable = true;
-      DBs = with pkgs.dictdDBs; [wordnet wiktionary];
-    };
-  };
-  {
     hardware = {
       uinput.enable = true;
       i2c.enable = true;

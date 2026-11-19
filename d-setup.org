@@ -871,26 +871,6 @@ Shelves (level 1 headings) group tools by area: Foundation, System services, Des
     }
   #+end_src
 
-
-** Dictd
-:PROPERTIES:
-:CUSTOM_ID: dictd
-:UPSTREAM: https://wiki.archlinux.org/title/Dictd
-:header-args: :noweb-ref os-nixos
-:END:
-- Why :: Dictionary local service for emacs
-- Links :: 
-
-*** Config
-#+begin_src nix
-  {
-    services.dictd = {
-      enable = true;
-      DBs = with pkgs.dictdDBs; [wordnet wiktionary];
-    };
-  };
-#+end_src
-
 * Desktop
 ** Graphics and audio
 :PROPERTIES:

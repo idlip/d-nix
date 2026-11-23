@@ -3260,7 +3260,17 @@ Pipewire setup, just these lines enough to make sane default for it
       )
     (add-to-list 'display-buffer-alist `("\\*\\(Embark\\|Completions\\).*\\*"
     									 nil (window-parameters (mode-line-format . none))))
+  #+end_src
 
+- Use consult commands with embark as well.
+
+  #+begin_src emacs-lisp
+    (use-package embark-consult :defer t)
+  #+end_src
+
+- simple sdcv function to show dict word
+
+  #+begin_src emacs-lisp
     (defun d/sdcv (word)
       "Look up WORD with sdcv and show the result in a read-only buffer."
       (interactive
@@ -3280,12 +3290,6 @@ Pipewire setup, just these lines enough to make sane default for it
                       outline-minor-mode-cycle t)
           (outline-minor-mode 1))
         (pop-to-buffer buf)))
-  #+end_src
-
-- Use consult commands with embark as well.
-
-  #+begin_src emacs-lisp
-  (use-package embark-consult :defer t :hook (embark-collect-mode . consult-preview-at-point-mode))
   #+end_src
 
 *** marginalia
@@ -4902,6 +4906,7 @@ Some best resources to refer (only for patience people):
       :config (url-setup-privacy-info))
 
     (use-package shr :ensure nil :demand t
+      :custom-face (shr-text ((t (:height 1.1 :inherit variable-pitch-text))))
       :custom (shr-bullet "⦿ ") (shr-width 100) (shr-max-image-proportion 0.5)
       (shr-use-colors nil) (shr-use-fonts nil))
   #+end_src

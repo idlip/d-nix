@@ -387,6 +387,8 @@ The DWIM behaviour of this command is as follows:
 (add-to-list 'display-buffer-alist `("\\*\\(Embark\\|Completions\\).*\\*"
 									 nil (window-parameters (mode-line-format . none))))
 
+(use-package embark-consult :defer t)
+
 (defun d/sdcv (word)
   "Look up WORD with sdcv and show the result in a read-only buffer."
   (interactive
@@ -406,8 +408,6 @@ The DWIM behaviour of this command is as follows:
                   outline-minor-mode-cycle t)
       (outline-minor-mode 1))
     (pop-to-buffer buf)))
-
-(use-package embark-consult :defer t :hook (embark-collect-mode . consult-preview-at-point-mode))
 
 (use-package marginalia :init (marginalia-mode))
 
@@ -1140,6 +1140,7 @@ The DWIM behaviour of this command is as follows:
   :config (url-setup-privacy-info))
 
 (use-package shr :ensure nil :demand t
+  :custom-face (shr-text ((t (:height 1.1 :inherit variable-pitch-text))))
   :custom (shr-bullet "⦿ ") (shr-width 100) (shr-max-image-proportion 0.5)
   (shr-use-colors nil) (shr-use-fonts nil))
 

@@ -1765,6 +1765,56 @@ Pipewire setup, just these lines enough to make sane default for it
     }
   #+end_src
 
+** Fontconfig
+:PROPERTIES:
+:CUSTOM_ID: fontconfig
+:UPSTREAM: https://github.com/nix-community/home-manager/blob/master/modules/misc/fontconfig.nix
+:header-args: :noweb-ref hm-homemanager :noweb yes
+:END:
+
+- Why :: Nerd icons always come from Symbols Nerd Font Mono. Other installed fonts (Material Icons, Font Awesome) claim the same code points and win the fallback otherwise.
+- Stylix sets the main fonts and installs them; it has no icon slot, so the icon fallback lives here.
+- Links :: [[https://github.com/nix-community/stylix/tree/master/modules/fontconfig][Stylix fontconfig]], [[https://wiki.nixos.org/wiki/Fonts][Fonts (NixOS Wiki)]]
+
+*** Config
+- =defaultFonts= covers apps that ask for a generic family. Stylix adds its fonts at =mkOrder 600=, so =mkAfter= puts the symbols after Code D.
+- The =accept= aliases cover apps that ask for Code D by name, like foot.
+
+  #+begin_src nix
+    {
+      home.packages = with pkgs; [ nerd-fonts.symbols-only ];
+
+      fonts.fontconfig = {
+        enable = true;
+
+        defaultFonts = {
+          monospace = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+          sansSerif = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+          serif = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+        };
+
+        configFile.nerd-icons-after-code-d = {
+          enable = true;
+          priority = 60;
+          text = ''
+            <?xml version="1.0"?>
+            <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+            <fontconfig>
+              <alias>
+                <family>Code D OnePiece</family>
+                <accept><family>Symbols Nerd Font Mono</family></accept>
+              </alias>
+              <alias>
+                <family>Code D Haki</family>
+                <accept><family>Symbols Nerd Font Mono</family></accept>
+              </alias>
+            </fontconfig>
+          '';
+        };
+      };
+    }
+  #+end_src
+
 ** Vicinae
 :PROPERTIES:
 :CUSTOM_ID: vicinae
@@ -2462,6 +2512,7 @@ Pipewire setup, just these lines enough to make sane default for it
     {
       home.packages = with pkgs; [
         # texlive.combined.scheme-full
+        nak
         typst # ollama
       ];
     }
@@ -2491,7 +2542,7 @@ Pipewire setup, just these lines enough to make sane default for it
     {
       programs.emacs = {
         enable = true;
-        package = inputs.emacs-overlay.packages.${pkgs.stdenv.hostPlatform.system}.emacs-pwayl;
+        package = inputs.emacs-overlay.packages.${pkgs.stdenv.hostPlatform.system}.emacs-git-pwayl;
         extraPackages = (epkgs: (with epkgs; [
           treesit-grammars.with-all-grammars
           vundo undo-fu-session
@@ -2528,15 +2579,6 @@ Pipewire setup, just these lines enough to make sane default for it
               hash = "sha256-RbEd52oz0TqbqZDYjlClQFsXFRDqGnTdYoXSgdrk2Do=";
             };
           })
-          # (melpaBuild {
-    	    #   pname = "rio";
-    	    #   version = "20260903";
-    	    #   src = pkgs.fetchgit {
-          #     url = "https://codeberg.org/ezemtsov/el-rio.git";
-          #     rev = "refs/heads/master";
-          #     hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
-    	    #   };
-    	    # })
           (melpaBuild {
             pname = "org-super-links";
             version = "20260418";
@@ -2546,6 +2588,31 @@ Pipewire setup, just these lines enough to make sane default for it
               rev = "ce53993edc0fcfb85289f3eea74d1caa4dce8b60";
               hash = "sha256-JbVtwQegDYKURry8CtegVHuhieYgBdbACGDB+P5/94M=";
             };
+          })
+
+          (let
+            rioSrc = pkgs.fetchgit {
+              url = "https://codeberg.org/ezemtsov/el-rio.git";
+              rev = "eddb1ce44275b377690f193712d919d0879b0fa4";
+              hash = "sha256-7FRzUZxKl099KHOS6+PLHxoyc+5K9Bsf/3exs4rrEKg=";
+            };
+            rioModule = pkgs.rustPlatform.buildRustPackage {
+              pname = "rio-module";
+              version = "0.1.0-unstable-2026-11-19";
+              src = rioSrc;
+              cargoHash = "sha256-p+xZ7Ocpv6YB/ZkKi0v1x5iv2Y1EnpG3F8wJ6FRhB7Y=";
+            };
+          in melpaBuild {
+            pname = "rio";
+            version = "20261119.2022";
+            src = rioSrc;
+            files = ''("rio.el")'';
+            postInstall = ''
+              lispDir=$(echo $out/share/emacs/site-lisp/elpa/rio-*)
+              mkdir -p $lispDir/target/release
+              ln -s ${rioModule}/lib/librio_module.so $lispDir/target/release/
+              ln -s ${rioModule}/bin/rio-hold $lispDir/target/release/
+            '';
           })
 
         ]));
@@ -2645,33 +2712,6 @@ Pipewire setup, just these lines enough to make sane default for it
 
   #+end_src
 
-**** set-face
-- Set fonts for emacs.
- 
-  #+name: early-init
-  #+begin_src emacs-lisp
-    (setf use-default-font-for-symbols nil)
-    (set-face-attribute
-     'default nil
-     :family (if d/on-droid "Code D OnePiece" "Code D OnePiece")
-     :height (if d/on-droid 170 130))
-    (set-face-attribute
-     'variable-pitch nil
-     :family (if d/on-droid "Code D Haki" "Code D Haki")
-     :height 1.1)
-    (set-face-attribute 'fixed-pitch nil :family (if d/on-droid "Code D OnePiece" "Code D OnePiece"))
-
-    (set-fontset-font t nil (font-spec :family "Symbols Nerd Font Mono") nil 'prepend)
-    (set-fontset-font t nil (font-spec :family "Noto Color Emoji") nil 'prepend)
-    (set-fontset-font "fontset-default" nil "Symbols Nerd Font Mono" nil 'prepend)
-  #+end_src
-
-- font-lock
-
-  #+begin_src emacs-lisp
-    (global-font-lock-mode 1)
-  #+end_src
-
 
 + EOF of early-init
 
@@ -2714,13 +2754,13 @@ Pipewire setup, just these lines enough to make sane default for it
      display-time-24hr-format t
      display-time-default-load-average nil
      display-time-format "%H:%M")
-    (display-time-mode 1)
+    (display-time-mode -1)
   #+end_src
 
 - Display battery in emacs
   #+begin_src emacs-lisp
     (setopt battery-load-low '40 battery-load-critical '29)
-    (display-battery-mode 1)
+    (display-battery-mode -1)
   #+end_src
   
 *** Core-Tweaks
@@ -2803,6 +2843,42 @@ Pipewire setup, just these lines enough to make sane default for it
                    scroll-right))
       (put cmd 'disabled nil))
   #+end_src
+
+*** set-face font
+:PROPERTIES:
+:header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
+:END:
+
+- Set fonts for emacs.
+ 
+  #+begin_src emacs-lisp
+    (setq use-default-font-for-symbols nil)
+    (set-face-attribute 'default nil :family "Code D OnePiece" :height (if d/on-droid 170 130))
+    (set-face-attribute 'variable-pitch nil :family "Code D Haki" :height 1.1)
+    (set-face-attribute 'fixed-pitch nil :family "Code D OnePiece")
+    (set-face-attribute 'fixed-pitch-serif nil :family "Code D OnePiece")
+
+    (defun d/set-fontsets (&optional frame)
+      "Send icons and emoji to their fonts, once a graphical FRAME exists.
+    A daemon has no graphical frame while init runs, so it waits for the first one."
+      (when (display-graphic-p frame)
+        ;; Name the Private Use Areas, or Emacs may draw an icon from any other font that claims it.
+        (set-fontset-font t '(#xE000 . #xF8FF) (font-spec :family "Symbols Nerd Font Mono"))
+        (set-fontset-font t '(#xF0000 . #xFFFFD) (font-spec :family "Symbols Nerd Font Mono"))
+        (set-fontset-font t 'emoji (font-spec :family "Noto Color Emoji") nil 'prepend)
+        (remove-hook 'after-make-frame-functions #'d/set-fontsets)))
+
+    (if (daemonp)
+        (add-hook 'after-make-frame-functions #'d/set-fontsets)
+      (d/set-fontsets))
+  #+end_src
+
+- font-lock
+
+  #+begin_src emacs-lisp
+    (global-font-lock-mode 1)
+  #+end_src
+
 
 *** Simple
 :PROPERTIES:
@@ -3534,6 +3610,9 @@ Pipewire setup, just these lines enough to make sane default for it
    "#+tags: " p n
    "#+draft: true" n n
    q)
+  (blog-pose
+   "* " (format-time-string "[%Y-%m-%d %a] ") p n
+   q)
 
   (blog-idea
    "- [ ] " (format-time-string "[%Y-%m-%d %a] ") p  n)
@@ -4043,8 +4122,7 @@ to get bash alias to eshell way
 - Rust terminal with emacs module in simple terms
 
   #+begin_src emacs-lisp
-    (use-package rio :unless d/on-droid :demand t
-      :load-path "~/try-pkg/el-rio/"
+    (use-package rio :unless d/on-droid
       :bind (:map project-prefix-map
                   ("m" . project-rio))
       :config
@@ -4548,6 +4626,7 @@ to get bash alias to eshell way
       (nov-mode . d/reading-mode)
       :custom
       (nov-text-width t)
+      (imenu-flatten "prefix")
       (nov-shr-rendering-functions '((img . nov-render-img) (title . nov-render-title))))
   #+end_src
 
@@ -4568,6 +4647,25 @@ to get bash alias to eshell way
         (setq-local cursor-type t))
       ))
 #+end_src
+
+** Keepass
+:PROPERTIES:
+:CUSTOM_ID: keepass
+:UPSTREAM: https://github.com/idlip/keepass-pick
+
+- Why :: My personal package that just works without getting in the way.
+
+*** Config
+#+begin_src emacs-lisp
+  (use-package keepass-pick :unless d/on-droid
+    :load-path "~/projects/keepass-pick/"
+    :custom
+    (keepass-pick-database "~/d-sync/keys/VipKeys.kdbx")
+    (with-eval-after-load 'auth-source
+      (keepass-pick-auth-source-enable))
+    )
+#+end_src
+
 
 ** Email
 :PROPERTIES:
@@ -4663,6 +4761,7 @@ Some best resources to refer (only for patience people):
       (gnus-completion-styles completion-styles)
       (gnus-auto-expirable-newsgroups
        "nnimap\\+.*:\\[Gmail\\]/\\(Trash\\|Spam\\)")
+      (gnus-options-subscribe "^nnnostr")
       (gnus-save-newsrc-file nil)
       (gnus-read-newsrc-file nil)
       (gnus-search-use-imap t)
@@ -4805,6 +4904,9 @@ Some best resources to refer (only for patience people):
     (use-package nnflux :unless d/on-droid
       :load-path "~/projects/nnflux/" :after gnus
       )
+    (use-package nnnostr :unless d/on-droid
+      :load-path "~/projects/nnnostr/" :after gnus
+      )
   #+end_src
 
 *** notmuch
@@ -4919,7 +5021,7 @@ Some best resources to refer (only for patience people):
       :hook
       (eww-after-render . (lambda () (d/eww-readable) (setq-local line-spacing '0.4)))
       :custom
-      (eww-auto-rename-buffer 'title)
+      (eww-auto-rename-buffer 'title) (shr-use-fonts t)
       :config
       (defun d/eww-readable ()
         "Use more opinionated `eww-readable'.
@@ -5151,27 +5253,17 @@ Some best resources to refer (only for patience people):
 #+begin_src emacs-lisp
   (setopt
    mode-line-format
-   '("%e"
-     "%+   "
-     (:eval (truncate-string-to-width (buffer-name) 50 nil nil "…"))
-     "   %o   %l:%c  "
+   '("%e" " "
+     mode-line-modified "   "              ; was "%+", clickable to toggle read-only
+     mode-line-buffer-identification "  "  ; click: previous buffer, right click: next
+     mode-line-position                    ; line, column and scroll, clickable menu
      mode-line-format-right-align
-     (:eval (when vc-mode
-              (string-trim (substring-no-properties vc-mode))))
-     "  "
-     (:eval (format-mode-line mode-name))
-     "  ")
-   ;; '("%e"
-   ;;   "     "
-   ;;   mode-line-buffer-identification
-   ;;   "    "
-   ;;   mode-line-position mode-line-format-right-align
-   ;;   (project-mode-line project-mode-line-format)
-   ;;   (vc-mode vc-mode)
-   ;;   "  " mode-line-modes
-   ;;   mode-line-misc-info)
+     mode-line-misc-info "  "              ; appt countdown, org-timer, clock, battery
+     (vc-mode vc-mode) "  "                ; clickable VC menu
+     mode-line-modes "  ")                 ; major mode and collapsed minor-mode menu
+   mode-line-collapse-minor-modes t
+   mode-line-position-column-line-format '(" %l:%c"))
 
-   mode-line-collapse-minor-modes t)
   (global-set-key (kbd "<f9>") 'mode-line-invisible-mode)
 
   (modus-themes-with-colors
@@ -5433,7 +5525,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                                                                     "~/d-git/d-site/content/posts/")))
           "blog-post%?" :jump-to-captured t :empty-lines-after 1)
          ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-         ("bp" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+         ("br" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+         ("bp" "Pose" entry (file "~/d-git/d-site/content/pose.org") "* %u %?" :empty-lines-before 1)
          ("x"  "Contact"          plain (file "contacts.org")             "* contact%?")
          ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
   #+end_src
@@ -5510,7 +5603,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
     (use-package org-ql :after org
       :bind (
              ("M-s q" . org-ql-find)
-             ("M-s n" . org-ql-find-in-org-directory)
+             ("M-s n" . org-ql-find-in-agenda)
              (:map org-mode-map
                    ("C-c q f" . org-ql-find) ("C-c q /" . org-ql-sparse-tree)
                    ("C-c q s" . org-ql-search)
@@ -5651,6 +5744,30 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
   (dolist (time '("12:00" "15:00" "18:00")) ; or '("09:00" "13:00" "17:00" "21:00") for every 4 hours
     (run-at-time time 86400 #'d/due-today-digest))
 #+end_src
+
+*** org clock timer
+- to get reminder or clock task quick
+  #+begin_src emacs-lisp
+    (defvar d/remind-time-presets '("5 min" "10 min" "15 min" "25 min" "2 hours" "19:45" "16:30 tomorrow"))
+    (defvar d/remind-texts '("Short break over!" "Long break done!" "Drink water!"
+                             "Stop wasting time and read something" "Learn the market"))
+
+    (defun d/remind (time text)
+      "Notify with TEXT at TIME. TIME is relative (\"25 min\") or anything `org-read-date' parses."
+      (interactive (list (completing-read "Remind at: " d/remind-time-presets)
+                         (completing-read "Text: " d/remind-texts)))
+      (let ((when (if (timer-duration time)
+                      time
+                    (org-read-date t t time))))
+        (when (and (consp when) (time-less-p when (current-time)))
+          (setq when (time-add when (* 24 60 60))))   ; a past time of day means tomorrow, like `at'
+        (run-at-time when nil #'notifications-notify
+                     :title "Reminder" :body text :urgency 'critical :timeout 0)
+        (message "Reminder set: %s" text)))
+    (global-set-key (kbd "s-r") #'d/remind)
+    (global-set-key (kbd "s-t") #'org-timer-set-timer)
+  #+end_src
+
 
 *** org-export
   #+begin_src emacs-lisp
@@ -5819,6 +5936,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
                     (start-process-shell-command "noctalia" "*noctalia*" "noctalia")
                     ))
       (ewm-surface-mode . mode-line-invisible-mode)
+      :bind ("C-x C-c" . nil)
       :custom
       (ewm-animations-enabled t)
       (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
@@ -5842,15 +5960,22 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (define-keymap :keymap ewm-mode-map
         "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
         "M-&" (ewm-key :intercept) "M-#" (ewm-key :intercept) "M-*" (ewm-key :intercept)
-        "C-x C-c" nil "s-E" nil
-        "s-h" (ewm-key #'ewm-frame-left :repeat)
-        "s-l" (ewm-key #'ewm-frame-right :repeat)
+        "s-E" nil
 
         "s-<tab>" (ewm-key #'tab-next :fullscreen :repeat)
         "s-n"     (ewm-key #'tab-next :fullscreen :repeat)
         "s-p"     (ewm-key #'tab-previous :fullscreen :repeat)
-        "s-j"     (ewm-key #'next-buffer :fullscreen :repeat)
-        "s-k"     (ewm-key #'previous-buffer :fullscreen :repeat)
+        "s-N"     (ewm-key #'next-buffer :fullscreen :repeat)
+        "s-P"     (ewm-key #'previous-buffer :fullscreen :repeat)
+
+        ;; get more productive
+        "s-j" (ewm-key #'org-agenda :fullscreen)
+        "s-k" (ewm-key #'org-capture :fullscreen)
+        "s-a" (ewm-key #'org-agenda :fullscreen)
+        "s-F" (ewm-key #'org-ql-find-in-agenda :fullscreen)
+        "s-r" (ewm-key #'d/remind :fullscreen)
+        "s-t" (ewm-key #'org-timer-set-timer :fullscreen)
+        "s-l" (ewm-key #'org-store-link :fullscreen)
 
         "s-z" #'d/ewm-scratch-toggle
         "s-w" #'d/insert-bookmark-link     ; replaces the default `ewm-frame-close'
@@ -5870,7 +5995,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
         "s-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
         "M-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
         "C-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
-        "s-P"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
+        "s-S"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
 
         "<AudioRaiseVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-up") :fullscreen :repeat)
         "<AudioLowerVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-down") :fullscreen :repeat)
@@ -7046,7 +7171,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
   const URL_RULES: URLRule[] = [
       { domain: 'reddit.com', action: 'redirect', to: 'https://redlib.catsarch.com$1' },
       { domain: 'twitter.com', action: 'redirect', to: 'https://nitter.net$1' },
-      { domain: 'medium.com', action: 'redirect', to: 'https://scribe.rip$1' },
+      // { domain: 'medium.com', action: 'redirect', to: 'https://scribe.rip$1' },
       // { domain: 'youtube.com', action: 'redirect', to: 'https://yewtu.be$1' },
       // { domain: 'youtube.com', action: 'block' },
       { domain: 'youtube.com', action: 'block', paths: ['/shorts/'] },
@@ -7233,6 +7358,7 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
           "browser.download.open_pdf_attachments_inline": true,
           "browser.tabs.loadBookmarksInTabs": true,
           "browser.bookmarks.openInTabClosesMenu": false,
+          "browser.display.use_document_fonts.icon_font_allowlist": "Material Icons, Material Icons Extended, Material Icons Outlined, Material Icons Round, Material Icons Sharp, Material Icons Two Tone, Google Material Icons, Google Material Icons Filled, Material Symbols Outlined, Material Symbols Round, Material Symbols Rounded, Material Symbols Sharp, Google Symbols, FontAwesome, Material Symbols",
           "browser.nova.enabled": false, // purple accent?
           "findbar.highlightAll": true,
           "ui.highlight": "#248f6c", // https://bugzilla.mozilla.org/show_bug.cgi?id=2065859
@@ -7619,8 +7745,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
             N = "no-osd add contrast 4; no-osd add brightness -4; show-text 'Black Level: \${brightness}'";
             r = ''cycle-values video-rotate "90" "180" "270" "0"'';
             a = "vf toggle hflip";
-    		"Alt+x" = "script-binding select/menu";
-    		s = "cycle_values sub-ass-override force no";
+    		    "Alt+x" = "script-binding select/menu";
+    		    s = "cycle_values sub-ass-override force no";
 
           };
 
@@ -7630,23 +7756,37 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
             ytdl-format = "bestvideo[height<1080]+bestaudio/best";
             # ytdl-format = "bestvideo";
             save-position-on-quit = true;
-    		keep-open = true;
-    		scale-antiring = "0.6";
-    		dither-depth = "8";
+    		    keep-open = true;
+    		    scale-antiring = "0.6";
+    		    dither-depth = "8";
             slang = "eng,en,eng,english";
             alang = "jp,jpn,en,eng";
             sub-font = lib.mkForce "Gandhi Sans";
             sub-font-size = "50";
             speed = "1.5";
-    		sub-ass-override = "no";
-    		sub-ass-style-overrides = "playresx=1440,playresy=900,Kerning=yes";
-    		sub-color = "#FFFFFF";
-    		sub-margin-y = "40";
-    		sub-border-size = "2.4";
-    		sub-border-color = "#FF000000";
-    		sub-shadow-color = "#A0000000";
-    		sub-shadow-offset = "0.75";
-    		sub-bold = "yes";
+    		    sub-ass-override = "no";
+    		    sub-ass-style-overrides = "playresx=1440,playresy=900,Kerning=yes";
+    		    sub-color = "#FFFFFF";
+    		    sub-margin-y = "40";
+    		    sub-border-size = "2.4";
+    		    sub-border-color = "#FF000000";
+    		    sub-shadow-color = "#A0000000";
+    		    sub-shadow-offset = "0.75";
+    		    sub-bold = "yes";
+            hwdec = "auto-safe";
+            demuxer-mkv-subtitle-preroll = "yes";
+          };
+
+          # From SoM-MPV-Config: deband 8-bit WEB releases only, 10-bit encodes are left alone.
+          profiles."8bit-web-deband" = {
+            profile-cond = ''(function(a) local f=(p["filename"] or ""):lower(); local match=false; for _,c in ipairs(a) do if f:match(c) then match=true; break end end; if not match then return false end; local t=p["track-list"] or {}; for _,tr in ipairs(t) do if tr.type=="video" and tr.selected then return not (tr["codec-profile"] or ""):lower():match("10") end end; return false end)({"web%-dl", "webdl", "web%-rip", "webrip", "subsplease", "erai%-raws", "tsundere%-raws", "%-varyg", "horriblesubs", "subsplus%+", "yameii"})'';
+            deband = "yes";
+            deband-iterations = "2";
+            deband-threshold = "48";
+            deband-range = "32";
+            deband-grain = "10";
+            sub-filter-sdh = "yes";
+            profile-restore = "copy";
           };
         };
       };

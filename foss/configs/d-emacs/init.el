@@ -18,10 +18,10 @@
  display-time-24hr-format t
  display-time-default-load-average nil
  display-time-format "%H:%M")
-(display-time-mode 1)
+(display-time-mode -1)
 
 (setopt battery-load-low '40 battery-load-critical '29)
-(display-battery-mode 1)
+(display-battery-mode -1)
 
 ;; credits :: https://protesilaos.com/codelog/2026-04-30-emacs-decent-default-sacha-chua/
 (defun d/keyboard-quit-dwim ()
@@ -92,6 +92,28 @@ The DWIM behaviour of this command is as follows:
                scroll-left
                scroll-right))
   (put cmd 'disabled nil))
+
+(setq use-default-font-for-symbols nil)
+(set-face-attribute 'default nil :family "Code D OnePiece" :height (if d/on-droid 170 130))
+(set-face-attribute 'variable-pitch nil :family "Code D Haki" :height 1.1)
+(set-face-attribute 'fixed-pitch nil :family "Code D OnePiece")
+(set-face-attribute 'fixed-pitch-serif nil :family "Code D OnePiece")
+
+(defun d/set-fontsets (&optional frame)
+  "Send icons and emoji to their fonts, once a graphical FRAME exists.
+A daemon has no graphical frame while init runs, so it waits for the first one."
+  (when (display-graphic-p frame)
+    ;; Name the Private Use Areas, or Emacs may draw an icon from any other font that claims it.
+    (set-fontset-font t '(#xE000 . #xF8FF) (font-spec :family "Symbols Nerd Font Mono"))
+    (set-fontset-font t '(#xF0000 . #xFFFFD) (font-spec :family "Symbols Nerd Font Mono"))
+    (set-fontset-font t 'emoji (font-spec :family "Noto Color Emoji") nil 'prepend)
+    (remove-hook 'after-make-frame-functions #'d/set-fontsets)))
+
+(if (daemonp)
+    (add-hook 'after-make-frame-functions #'d/set-fontsets)
+  (d/set-fontsets))
+
+(global-font-lock-mode 1)
 
 (setopt
  kill-ring-max 30000
@@ -530,8 +552,7 @@ The DWIM behaviour of this command is as follows:
   :custom
   (eshell-buffer-maximum-lines 10000) (eshell-history-size 10000))
 
-(use-package rio :unless d/on-droid :demand t
-  :load-path "~/try-pkg/el-rio/"
+(use-package rio :unless d/on-droid
   :bind (:map project-prefix-map
               ("m" . project-rio))
   :config
@@ -857,6 +878,7 @@ The DWIM behaviour of this command is as follows:
   (nov-mode . d/reading-mode)
   :custom
   (nov-text-width t)
+  (imenu-flatten "prefix")
   (nov-shr-rendering-functions '((img . nov-render-img) (title . nov-render-title))))
 
 (define-minor-mode d/reading-mode
@@ -937,6 +959,7 @@ The DWIM behaviour of this command is as follows:
   (gnus-completion-styles completion-styles)
   (gnus-auto-expirable-newsgroups
    "nnimap\\+.*:\\[Gmail\\]/\\(Trash\\|Spam\\)")
+  (gnus-options-subscribe "^nnnostr")
   (gnus-save-newsrc-file nil)
   (gnus-read-newsrc-file nil)
   (gnus-search-use-imap t)
@@ -1079,6 +1102,9 @@ The DWIM behaviour of this command is as follows:
 (use-package nnflux :unless d/on-droid
   :load-path "~/projects/nnflux/" :after gnus
   )
+(use-package nnnostr :unless d/on-droid
+  :load-path "~/projects/nnnostr/" :after gnus
+  )
 
 (use-package notmuch :unless d/on-droid
   :custom
@@ -1148,7 +1174,7 @@ The DWIM behaviour of this command is as follows:
   :hook
   (eww-after-render . (lambda () (d/eww-readable) (setq-local line-spacing '0.4)))
   :custom
-  (eww-auto-rename-buffer 'title)
+  (eww-auto-rename-buffer 'title) (shr-use-fonts t)
   :config
   (defun d/eww-readable ()
     "Use more opinionated `eww-readable'.
@@ -1261,27 +1287,17 @@ images."
 
 (setopt
  mode-line-format
- '("%e"
-   "%+   "
-   (:eval (truncate-string-to-width (buffer-name) 50 nil nil "…"))
-   "   %o   %l:%c  "
+ '("%e" " "
+   mode-line-modified "   "              ; was "%+", clickable to toggle read-only
+   mode-line-buffer-identification "  "  ; click: previous buffer, right click: next
+   mode-line-position                    ; line, column and scroll, clickable menu
    mode-line-format-right-align
-   (:eval (when vc-mode
-            (string-trim (substring-no-properties vc-mode))))
-   "  "
-   (:eval (format-mode-line mode-name))
-   "  ")
- ;; '("%e"
- ;;   "     "
- ;;   mode-line-buffer-identification
- ;;   "    "
- ;;   mode-line-position mode-line-format-right-align
- ;;   (project-mode-line project-mode-line-format)
- ;;   (vc-mode vc-mode)
- ;;   "  " mode-line-modes
- ;;   mode-line-misc-info)
+   mode-line-misc-info "  "              ; appt countdown, org-timer, clock, battery
+   (vc-mode vc-mode) "  "                ; clickable VC menu
+   mode-line-modes "  ")                 ; major mode and collapsed minor-mode menu
+ mode-line-collapse-minor-modes t
+ mode-line-position-column-line-format '(" %l:%c"))
 
- mode-line-collapse-minor-modes t)
 (global-set-key (kbd "<f9>") 'mode-line-invisible-mode)
 
 (modus-themes-with-colors
@@ -1482,7 +1498,8 @@ images."
                                                                 "~/d-git/d-site/content/posts/")))
       "blog-post%?" :jump-to-captured t :empty-lines-after 1)
      ("bi" "Blog Idea"         plain (file+headline "~/d-git/d-site/README.org" "Ideas") "blog-idea%?" :empty-lines 1)
-     ("bp" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+     ("br" "Blog Resource"     plain (file+headline "~/d-git/d-site/README.org" "Resources") "blog-resource%?")
+     ("bp" "Pose" entry (file "~/d-git/d-site/content/pose.org") "* %u %?" :empty-lines-before 1)
      ("x"  "Contact"          plain (file "contacts.org")             "* contact%?")
      ("l"  "Link"              item  (file+headline "bookmarks.org" "gnus") "%a\n"))))
 
@@ -1534,7 +1551,7 @@ absolute path. Finally load eglot."
 (use-package org-ql :after org
   :bind (
          ("M-s q" . org-ql-find)
-         ("M-s n" . org-ql-find-in-org-directory)
+         ("M-s n" . org-ql-find-in-agenda)
          (:map org-mode-map
                ("C-c q f" . org-ql-find) ("C-c q /" . org-ql-sparse-tree)
                ("C-c q s" . org-ql-search)
@@ -1663,6 +1680,25 @@ absolute path. Finally load eglot."
 (dolist (time '("12:00" "15:00" "18:00")) ; or '("09:00" "13:00" "17:00" "21:00") for every 4 hours
   (run-at-time time 86400 #'d/due-today-digest))
 
+(defvar d/remind-time-presets '("5 min" "10 min" "15 min" "25 min" "2 hours" "19:45" "16:30 tomorrow"))
+(defvar d/remind-texts '("Short break over!" "Long break done!" "Drink water!"
+                         "Stop wasting time and read something" "Learn the market"))
+
+(defun d/remind (time text)
+  "Notify with TEXT at TIME. TIME is relative (\"25 min\") or anything `org-read-date' parses."
+  (interactive (list (completing-read "Remind at: " d/remind-time-presets)
+                     (completing-read "Text: " d/remind-texts)))
+  (let ((when (if (timer-duration time)
+                  time
+                (org-read-date t t time))))
+    (when (and (consp when) (time-less-p when (current-time)))
+      (setq when (time-add when (* 24 60 60))))   ; a past time of day means tomorrow, like `at'
+    (run-at-time when nil #'notifications-notify
+                 :title "Reminder" :body text :urgency 'critical :timeout 0)
+    (message "Reminder set: %s" text)))
+(global-set-key (kbd "s-r") #'d/remind)
+(global-set-key (kbd "s-t") #'org-timer-set-timer)
+
 (use-package ox :after org
   :custom (org-export-backends '(org odt md man latex icalendar html ascii)))
 
@@ -1757,6 +1793,7 @@ absolute path. Finally load eglot."
                 (start-process-shell-command "noctalia" "*noctalia*" "noctalia")
                 ))
   (ewm-surface-mode . mode-line-invisible-mode)
+  :bind ("C-x C-c" . nil)
   :custom
   (ewm-animations-enabled t)
   (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
@@ -1780,15 +1817,22 @@ absolute path. Finally load eglot."
   (define-keymap :keymap ewm-mode-map
     "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
     "M-&" (ewm-key :intercept) "M-#" (ewm-key :intercept) "M-*" (ewm-key :intercept)
-    "C-x C-c" nil "s-E" nil
-    "s-h" (ewm-key #'ewm-frame-left :repeat)
-    "s-l" (ewm-key #'ewm-frame-right :repeat)
+    "s-E" nil
 
     "s-<tab>" (ewm-key #'tab-next :fullscreen :repeat)
     "s-n"     (ewm-key #'tab-next :fullscreen :repeat)
     "s-p"     (ewm-key #'tab-previous :fullscreen :repeat)
-    "s-j"     (ewm-key #'next-buffer :fullscreen :repeat)
-    "s-k"     (ewm-key #'previous-buffer :fullscreen :repeat)
+    "s-N"     (ewm-key #'next-buffer :fullscreen :repeat)
+    "s-P"     (ewm-key #'previous-buffer :fullscreen :repeat)
+
+    ;; get more productive
+    "s-j" (ewm-key #'org-agenda :fullscreen)
+    "s-k" (ewm-key #'org-capture :fullscreen)
+    "s-a" (ewm-key #'org-agenda :fullscreen)
+    "s-F" (ewm-key #'org-ql-find-in-agenda :fullscreen)
+    "s-r" (ewm-key #'d/remind :fullscreen)
+    "s-t" (ewm-key #'org-timer-set-timer :fullscreen)
+    "s-l" (ewm-key #'org-store-link :fullscreen)
 
     "s-z" #'d/ewm-scratch-toggle
     "s-w" #'d/insert-bookmark-link     ; replaces the default `ewm-frame-close'
@@ -1808,7 +1852,7 @@ absolute path. Finally load eglot."
     "s-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
     "M-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
     "C-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
-    "s-P"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
+    "s-S"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
 
     "<AudioRaiseVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-up") :fullscreen :repeat)
     "<AudioLowerVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-down") :fullscreen :repeat)

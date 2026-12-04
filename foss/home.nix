@@ -41,6 +41,38 @@
 	  };
 	}
 	{
+	  home.packages = with pkgs; [ nerd-fonts.symbols-only ];
+	
+	  fonts.fontconfig = {
+	    enable = true;
+	
+	    defaultFonts = {
+	      monospace = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+	      sansSerif = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+	      serif = lib.mkAfter [ "Symbols Nerd Font Mono" ];
+	    };
+	
+	    configFile.nerd-icons-after-code-d = {
+	      enable = true;
+	      priority = 60;
+	      text = ''
+	        <?xml version="1.0"?>
+	        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+	        <fontconfig>
+	          <alias>
+	            <family>Code D OnePiece</family>
+	            <accept><family>Symbols Nerd Font Mono</family></accept>
+	          </alias>
+	          <alias>
+	            <family>Code D Haki</family>
+	            <accept><family>Symbols Nerd Font Mono</family></accept>
+	          </alias>
+	        </fontconfig>
+	      '';
+	    };
+	  };
+	}
+	{
 	  xdg = {
 	    enable = true;
 	    cacheHome = config.home.homeDirectory + "/.local/cache";
@@ -384,13 +416,14 @@
 	{
 	  home.packages = with pkgs; [
 	    # texlive.combined.scheme-full
+	    nak
 	    typst # ollama
 	  ];
 	}
 	{
 	  programs.emacs = {
 	    enable = true;
-	    package = inputs.emacs-overlay.packages.${pkgs.stdenv.hostPlatform.system}.emacs-pwayl;
+	    package = inputs.emacs-overlay.packages.${pkgs.stdenv.hostPlatform.system}.emacs-git-pwayl;
 	    extraPackages = (epkgs: (with epkgs; [
 	      treesit-grammars.with-all-grammars
 	      vundo undo-fu-session
@@ -427,15 +460,6 @@
 	          hash = "sha256-RbEd52oz0TqbqZDYjlClQFsXFRDqGnTdYoXSgdrk2Do=";
 	        };
 	      })
-	      # (melpaBuild {
-		    #   pname = "rio";
-		    #   version = "20260903";
-		    #   src = pkgs.fetchgit {
-	      #     url = "https://codeberg.org/ezemtsov/el-rio.git";
-	      #     rev = "refs/heads/master";
-	      #     hash = "sha256-zVUd6md2dy57TzhYMglwWQ7vZn3ipzGQWTjZe/rXhls=";
-		    #   };
-		    # })
 	      (melpaBuild {
 	        pname = "org-super-links";
 	        version = "20260418";
@@ -445,6 +469,31 @@
 	          rev = "ce53993edc0fcfb85289f3eea74d1caa4dce8b60";
 	          hash = "sha256-JbVtwQegDYKURry8CtegVHuhieYgBdbACGDB+P5/94M=";
 	        };
+	      })
+	
+	      (let
+	        rioSrc = pkgs.fetchgit {
+	          url = "https://codeberg.org/ezemtsov/el-rio.git";
+	          rev = "eddb1ce44275b377690f193712d919d0879b0fa4";
+	          hash = "sha256-7FRzUZxKl099KHOS6+PLHxoyc+5K9Bsf/3exs4rrEKg=";
+	        };
+	        rioModule = pkgs.rustPlatform.buildRustPackage {
+	          pname = "rio-module";
+	          version = "0.1.0-unstable-2026-11-19";
+	          src = rioSrc;
+	          cargoHash = "sha256-p+xZ7Ocpv6YB/ZkKi0v1x5iv2Y1EnpG3F8wJ6FRhB7Y=";
+	        };
+	      in melpaBuild {
+	        pname = "rio";
+	        version = "20261119.2022";
+	        src = rioSrc;
+	        files = ''("rio.el")'';
+	        postInstall = ''
+	          lispDir=$(echo $out/share/emacs/site-lisp/elpa/rio-*)
+	          mkdir -p $lispDir/target/release
+	          ln -s ${rioModule}/lib/librio_module.so $lispDir/target/release/
+	          ln -s ${rioModule}/bin/rio-hold $lispDir/target/release/
+	        '';
 	      })
 	
 	    ]));
@@ -508,8 +557,8 @@
 	        N = "no-osd add contrast 4; no-osd add brightness -4; show-text 'Black Level: \${brightness}'";
 	        r = ''cycle-values video-rotate "90" "180" "270" "0"'';
 	        a = "vf toggle hflip";
-			"Alt+x" = "script-binding select/menu";
-			s = "cycle_values sub-ass-override force no";
+			    "Alt+x" = "script-binding select/menu";
+			    s = "cycle_values sub-ass-override force no";
 	
 	      };
 	
@@ -519,23 +568,37 @@
 	        ytdl-format = "bestvideo[height<1080]+bestaudio/best";
 	        # ytdl-format = "bestvideo";
 	        save-position-on-quit = true;
-			keep-open = true;
-			scale-antiring = "0.6";
-			dither-depth = "8";
+			    keep-open = true;
+			    scale-antiring = "0.6";
+			    dither-depth = "8";
 	        slang = "eng,en,eng,english";
 	        alang = "jp,jpn,en,eng";
 	        sub-font = lib.mkForce "Gandhi Sans";
 	        sub-font-size = "50";
 	        speed = "1.5";
-			sub-ass-override = "no";
-			sub-ass-style-overrides = "playresx=1440,playresy=900,Kerning=yes";
-			sub-color = "#FFFFFF";
-			sub-margin-y = "40";
-			sub-border-size = "2.4";
-			sub-border-color = "#FF000000";
-			sub-shadow-color = "#A0000000";
-			sub-shadow-offset = "0.75";
-			sub-bold = "yes";
+			    sub-ass-override = "no";
+			    sub-ass-style-overrides = "playresx=1440,playresy=900,Kerning=yes";
+			    sub-color = "#FFFFFF";
+			    sub-margin-y = "40";
+			    sub-border-size = "2.4";
+			    sub-border-color = "#FF000000";
+			    sub-shadow-color = "#A0000000";
+			    sub-shadow-offset = "0.75";
+			    sub-bold = "yes";
+	        hwdec = "auto-safe";
+	        demuxer-mkv-subtitle-preroll = "yes";
+	      };
+	
+	      # From SoM-MPV-Config: deband 8-bit WEB releases only, 10-bit encodes are left alone.
+	      profiles."8bit-web-deband" = {
+	        profile-cond = ''(function(a) local f=(p["filename"] or ""):lower(); local match=false; for _,c in ipairs(a) do if f:match(c) then match=true; break end end; if not match then return false end; local t=p["track-list"] or {}; for _,tr in ipairs(t) do if tr.type=="video" and tr.selected then return not (tr["codec-profile"] or ""):lower():match("10") end end; return false end)({"web%-dl", "webdl", "web%-rip", "webrip", "subsplease", "erai%-raws", "tsundere%-raws", "%-varyg", "horriblesubs", "subsplus%+", "yameii"})'';
+	        deband = "yes";
+	        deband-iterations = "2";
+	        deband-threshold = "48";
+	        deband-range = "32";
+	        deband-grain = "10";
+	        sub-filter-sdh = "yes";
+	        profile-restore = "copy";
 	      };
 	    };
 	  };

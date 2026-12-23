@@ -14,6 +14,7 @@
 	        xdgAutostart = true;
 	      };
 	    };
+	    xdg.configFile."mango/config.conf".enable = lib.mkForce false;
 	  }
 	{
 	  stylix = {
@@ -55,20 +56,10 @@
 	    configFile.nerd-icons-after-code-d = {
 	      enable = true;
 	      priority = 60;
-	      text = ''
-	        <?xml version="1.0"?>
-	        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-	        <fontconfig>
-	          <alias>
-	            <family>Code D OnePiece</family>
-	            <accept><family>Symbols Nerd Font Mono</family></accept>
-	          </alias>
-	          <alias>
-	            <family>Code D Haki</family>
-	            <accept><family>Symbols Nerd Font Mono</family></accept>
-	          </alias>
-	        </fontconfig>
-	      '';
+	      settings.alias = map (family: {
+	        inherit family;
+	        accept.family = "Symbols Nerd Font Mono";
+	      }) [ "Code D OnePiece" "Code D Haki" ];
 	    };
 	  };
 	}
@@ -443,11 +434,8 @@
 	      flycheck consult-flycheck flycheck-eglot org-re-reveal
 	      flycheck-vale elfeed ox-typst
 	      verb forge melpaPackages.mastodon melpaPackages.telega
-	      osConfig.programs.ewm.ewmPackage
-	      # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-	      #   withScreencastSupport = true;
-	      #   emacsPackage = skiaEmacs;
-	      # })
+	      osConfig.programs.ewm.package
+	      kdeconnect
 	      # # dslide
 	
 	      (melpaBuild {
@@ -505,7 +493,16 @@
 	
 	}
 	{
-	  home.packages = [ inputs.glide.packages.x86_64-linux.default ];
+	  home.packages = [ inputs.glide.packages.x86_64-linux.default
+	                    (pkgs.appimageTools.wrapType2 {
+	                      pname = "nyxt";
+	                      version = "5.3.3";
+	                      src = pkgs.fetchurl {
+	                        url = "https://github.com/atlas-engineer/nyxt/releases/download/5.3.3/Nyxt-5.3.3-x86_64.AppImage";
+	                        sha256 = "8b2c7e7afbd25a313071a16f24223f28d7789e3720f13bc736881eb23697238f";
+	                      };
+	                    })
+	                  ];
 	  programs.librewolf = {
 	    enable = true;
 	    profiles.ihome = {

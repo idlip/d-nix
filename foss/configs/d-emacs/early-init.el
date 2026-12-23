@@ -29,6 +29,7 @@
 (setq gnutls-verify-error t)
 (setq tls-checktrust t)
 (setq gnutls-min-prime-bits 3072)
+(setq load-prefer-newer t)
 
 (defconst d/on-droid (eq system-type 'android))
 (defconst d/on-foss (string= (system-name) "foss"))

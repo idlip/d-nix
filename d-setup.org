@@ -966,9 +966,46 @@ Pipewire setup, just these lines enough to make sane default for it
         enable = true;
         extraEmacsArgs = "";
         emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
-        withSkia = true; # pwayl >> pgtk
       };
   }
+#+end_src
+
+*** emacs river wm (erwm
+#+begin_src nix
+  {
+    environment.systemPackages = [ pkgs.river pkgs.wl-clipboard-rs ];
+    xdg.portal = {
+      enable = true;
+      wlr.enable = true;
+      wlr.settings.screencast = {
+        chooser_type = "dmenu";
+        chooser_cmd = ''emacsclient --eval "(erwm-choose-screen-share \"$(base64 -w0)\")" | tr -d '"' | base64 -d'';
+      };
+      extraPortals = [
+        pkgs.xdg-desktop-portal-gtk
+        (pkgs.writeTextDir "share/xdg-desktop-portal/portals/erwm.portal" ''
+          [portal]
+          DBusName=org.freedesktop.impl.portal.desktop.erwm
+          Interfaces=org.freedesktop.impl.portal.FileChooser;
+        '')
+      ];
+      config.erwm = {
+        default = [ "gtk" ];
+        "org.freedesktop.impl.portal.FileChooser" = [ "erwm" ];
+        "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
+        "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
+      };
+    };
+    systemd.user.services.xdg-desktop-portal-wlr.path = [ config.home-manager.users.dev.programs.emacs.package ];   # emacsclient for the chooser
+    environment.sessionVariables.XKB_DEFAULT_OPTIONS = "ctrl:nocaps";  # river reads it at start
+  }
+#+end_src
+
+River init for emacs
+#+begin_src sh :noweb-ref river-init :tangle ~/.config/river/init
+  #!/bin/sh
+  export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_OPTIONS=ctrl:nocaps
+  exec emacs --eval '(erwm-mode 1)'
 #+end_src
 
 ** mangowc
@@ -992,6 +1029,7 @@ Pipewire setup, just these lines enough to make sane default for it
           xdgAutostart = true;
         };
       };
+      xdg.configFile."mango/config.conf".enable = lib.mkForce false;
     }
 #+end_src
 
@@ -1796,20 +1834,10 @@ Pipewire setup, just these lines enough to make sane default for it
         configFile.nerd-icons-after-code-d = {
           enable = true;
           priority = 60;
-          text = ''
-            <?xml version="1.0"?>
-            <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-            <fontconfig>
-              <alias>
-                <family>Code D OnePiece</family>
-                <accept><family>Symbols Nerd Font Mono</family></accept>
-              </alias>
-              <alias>
-                <family>Code D Haki</family>
-                <accept><family>Symbols Nerd Font Mono</family></accept>
-              </alias>
-            </fontconfig>
-          '';
+          settings.alias = map (family: {
+            inherit family;
+            accept.family = "Symbols Nerd Font Mono";
+          }) [ "Code D OnePiece" "Code D Haki" ];
         };
       };
     }
@@ -2562,11 +2590,8 @@ Pipewire setup, just these lines enough to make sane default for it
           flycheck consult-flycheck flycheck-eglot org-re-reveal
           flycheck-vale elfeed ox-typst
           verb forge melpaPackages.mastodon melpaPackages.telega
-          osConfig.programs.ewm.ewmPackage
-          # (pkgs.callPackage (inputs.ewm.outPath + "/nix/default.nix") {
-          #   withScreencastSupport = true;
-          #   emacsPackage = skiaEmacs;
-          # })
+          osConfig.programs.ewm.package
+          kdeconnect
           # # dslide
 
           (melpaBuild {
@@ -2682,6 +2707,7 @@ Pipewire setup, just these lines enough to make sane default for it
     (setq gnutls-verify-error t)
     (setq tls-checktrust t)
     (setq gnutls-min-prime-bits 3072)
+    (setq load-prefer-newer t)
   #+end_src
 
 + Constant variable to check if on Android.
@@ -2829,7 +2855,7 @@ Pipewire setup, just these lines enough to make sane default for it
      standard-indent 4)
     (global-so-long-mode 1)
     (with-current-buffer "*scratch*" (emacs-lock-mode 'kill))
-    (modify-all-frames-parameters '((alpha-background . 85) (blur-background . t) (window-right-divider-width . 10)))
+    (modify-all-frames-parameters '((alpha-background . 95) (blur-background . t) (window-right-divider-width . 10)))
     (window-divider-mode 1)
 
     (dolist (cmd '(narrow-to-region
@@ -3414,7 +3440,10 @@ Pipewire setup, just these lines enough to make sane default for it
 + snippet template in elisp way
   #+begin_src emacs-lisp
     (use-package tempel :hook (prog-mode . tempel-abbrev-mode)
-      :bind (("M-+" . tempel-complete) ("M-*" . tempel-insert)))
+        :bind (("M-+" . tempel-complete) ("M-*" . tempel-insert))
+        :custom
+        (tempel-path (list (expand-file-name "templates" user-emacs-directory)
+                           "~/d-sync/feeds/gnews/template")))
   #+end_src
 
 *** templates
@@ -3716,6 +3745,7 @@ Pipewire setup, just these lines enough to make sane default for it
 
     (techreport "## " (p "Month") " 2025" n> n> "---" n> "### 🚀 PR Highlights" n> n> "#### " (p "Report") n> n> "---" n> "### 🌟 New Contributor Spotlight" n>)
   #+end_src
+
 **** elisp-templates
   #+begin_src emacs-lisp
     emacs-lisp-mode
@@ -3770,6 +3800,7 @@ Pipewire setup, just these lines enough to make sane default for it
     (throw "frappe.throw(_(\"" (p "message") "\"))")
     (getval "frappe.db.get_value(\"" (p "Doctype") "\", " (p "filters") ", \"" (p "field") "\")")
   #+end_src
+
 **** bash-templates fundamental text
   #+begin_src emacs-lisp
     fundamental-mode
@@ -3854,6 +3885,50 @@ Pipewire setup, just these lines enough to make sane default for it
 
     (hinfo "${c_yellow}" p "${c_reset}" n p)
   #+end_src
+
+**** message-mode
+#+begin_src emacs-lisp
+  message-mode
+
+  (sendas
+   (let* ((identities
+           (delq nil
+                 (mapcar
+                  (lambda (style)
+                    (let* ((match (car style))
+                           (vars (cdr style))
+                           (address (cadr (assq 'address vars)))
+                           (name (cadr (assq 'name vars)))
+                           (smtp (cadr (assoc "X-Message-SMTP-Method" vars)))
+                           (sig (cadr (assq 'signature vars))))
+                      (when address
+                        (list (format "%s  (%s)" address
+                                      (if (stringp match) match (format "%S" match)))
+                              name address smtp sig))))
+                  gnus-posting-styles)))
+          (choice (assoc (completing-read "Send as: " identities nil t) identities))
+          (name (or (nth 1 choice) (user-full-name)))
+          (addr (nth 2 choice))
+          (smtp (nth 3 choice))
+          (sig (nth 4 choice)))
+     (message-replace-header "From" (format "%s <%s>" name addr))
+     (when smtp (message-replace-header "X-Message-SMTP-Method" smtp))
+     (save-excursion
+       (goto-char (point-min))
+       (if (re-search-forward message-signature-separator nil t)
+           (progn (forward-line 1) (delete-region (point) (point-max)))
+         (goto-char (point-max))
+         (unless (bolp) (newline))
+         (when message-signature-insert-empty-line (newline))
+         (insert "-- ")
+         (newline))
+       (when sig
+         (insert sig)
+         (goto-char (point-max))
+         (or (bolp) (newline))))
+     nil))
+#+end_src
+
 **** html-templates
 - Css and html templates
 #+begin_src emacs-lisp
@@ -4652,6 +4727,8 @@ to get bash alias to eshell way
 :PROPERTIES:
 :CUSTOM_ID: keepass
 :UPSTREAM: https://github.com/idlip/keepass-pick
+:header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
+:END:
 
 - Why :: My personal package that just works without getting in the way.
 
@@ -5303,7 +5380,7 @@ Some best resources to refer (only for patience people):
   #+end_src
 
 
-** Org
+** Org mode
 :PROPERTIES:
 :CUSTOM_ID: org
 :UPSTREAM: https://orgmode.org
@@ -5340,19 +5417,21 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       :hook
       (org-mode . variable-pitch-mode)
       (org-mode . org-indent-mode)
+      :bind
+      (("C-c t i" . org-timer-set-timer)
+       ("C-c l" . org-store-link)
+       ("C-c o" . org-open-at-point-global)
 
-      :bind (
-             ("C-c t i" . org-timer-set-timer)
 
-             (:map org-mode-map
-                   ("C-c l" . org-store-link)
-                   ("M-n" . org-shiftdown) ("M-p" . org-shiftup)
-                   ("C-x C-n" . org-next-item) ("C-x C-p" . org-previous-item)
-                   ("M-g M-n" . org-next-item) ("M-g M-p" . org-previous-item)
-                   ))
+       (:map org-mode-map
+             ("C-c l" . org-store-link)
+             ("M-n" . org-shiftdown) ("M-p" . org-shiftup)
+             ("C-x C-n" . org-next-item) ("C-x C-p" . org-previous-item)
+             ("M-g M-n" . org-next-item) ("M-g M-p" . org-previous-item)
+             ))
 
       :custom
-      (org-ellipsis " [...]")
+      (org-ellipsis " [...]") (org-imenu-depth 7)
       (org-use-sub-superscripts '{})
       (org-log-done 'note) (orgl-log-reschedule 'note)
       (org-log-into-drawer t)
@@ -5379,7 +5458,11 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       (org-hierarchical-todo-statistics nil)
 
       (org-special-ctrl-k t) (org-special-ctrl-a/e t)
+      (org-M-RET-may-split-line '((default . nil)))
+      (org-cycle-separator-lines 0) (org-fold-catch-invisible-edits 'show)
       (org-insert-heading-respect-content t)
+      (org-indent-mode-turns-on-hiding-stars nil) (org-adapt-indentation nil)
+      (org-indent-indentation-per-level 4)
 
       (org-image-actual-width nil)
 
@@ -5917,348 +6000,72 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
     (erc-save-buffer-on-part t))
 #+end_src
 
-** EWM
+** Emacs as Window Manager
 :PROPERTIES:
-:CUSTOM_ID: ewm-emacs
-:UPSTREAM: https://codeberg.org/ezemtsov/ewm
 :header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
 :END:
-- Why :: The Emacs side of EWM, where Emacs acts as the Wayland compositor: app launching from parsed desktop actions with completing-read and key binding helpers. The Nix side is under Desktop > Window managers.
-- Links :: [[https://codeberg.org/ezemtsov/ewm][ewm]]
-*** Config
-- The End game is here, Emacs becomes wayland compository. Everything behaves like emacs now.
 
-- EWM Config
+*** Shared Emacs WM config
+
+- Add erwm to path for utils
+#+begin_src emacs-lisp
+  (add-to-list 'load-path "~/projects/erwm")
+#+end_src
+
+- Set keys to use in both places
   #+begin_src emacs-lisp
-    (use-package ewm
-      :hook
-      (ewm-mode . (lambda () (interactive)
-                    (start-process-shell-command "noctalia" "*noctalia*" "noctalia")
-                    ))
-      (ewm-surface-mode . mode-line-invisible-mode)
-      :bind ("C-x C-c" . nil)
-      :custom
-      (ewm-animations-enabled t)
-      (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t)
-                           ("HDMI-A-1" :scale 1.5)))
-      (ewm-input-config ;; (ewm--send-input-config)
-       '((touchpad :natural-scroll t :tap t :dwt nil :accel-speed 0.5)
-         (mouse :accel-profile "flat" :accel-speed 0.6)
-         (keyboard :repeat-delay 500 :repeat-rate 100
-                   :xkb-layouts "us" :xkb-options "ctrl:nocaps")
-         (trackpoint :accel-speed 0.5)))
-      (ewm-idle 200)
-      (ewm-focus-follows-mouse t) (mouse-autoselect-window t) (ewm-mouse-follows-focus nil)
-      (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
-      (ewm-unfocused-alpha 0.8)
+    (defvar d/emacs-keys '("C-x" "C-h" "M-x" "M-:" "M-&" "M-y" "M-#" "M-*")
+      "Emacs keys that reach Emacs from any app, in both window managers.")
 
-      :config
-      (defun ewm--spawn (cmd)
-        "Return a command that runs CMD via `ewm-launcher--run' as a spawn."
-        (lambda () (interactive) (ewm-launcher--run cmd)))
+    (defvar d/desktop-keys
+      '(("s-n" tab-next :repeat) ("s-p" tab-previous :repeat)
+        ("s-N" next-buffer :repeat) ("s-P" previous-buffer :repeat)
 
-      (define-keymap :keymap ewm-mode-map
-        "M-y" (ewm-key :intercept) "M-:" (ewm-key :intercept)
-        "M-&" (ewm-key :intercept) "M-#" (ewm-key :intercept) "M-*" (ewm-key :intercept)
-        "s-E" nil
+        ("s-j" org-agenda) ("s-a" org-agenda) ("s-k" org-capture)
+        ("s-F" org-ql-find-in-agenda) ("s-r" d/remind)
+        ("s-t" org-timer-set-timer) ("s-l" org-store-link)
 
-        "s-<tab>" (ewm-key #'tab-next :fullscreen :repeat)
-        "s-n"     (ewm-key #'tab-next :fullscreen :repeat)
-        "s-p"     (ewm-key #'tab-previous :fullscreen :repeat)
-        "s-N"     (ewm-key #'next-buffer :fullscreen :repeat)
-        "s-P"     (ewm-key #'previous-buffer :fullscreen :repeat)
+        ("s-w" d/insert-bookmark-link) ("s-W" d/firefox-history-insert)
+        ("s-`" d/insert-icon) ("s-o" d/handle-link) ("s-i" d/handle-any-link)
+        ("s-d" erwm-utils-launch)
 
-        ;; get more productive
-        "s-j" (ewm-key #'org-agenda :fullscreen)
-        "s-k" (ewm-key #'org-capture :fullscreen)
-        "s-a" (ewm-key #'org-agenda :fullscreen)
-        "s-F" (ewm-key #'org-ql-find-in-agenda :fullscreen)
-        "s-r" (ewm-key #'d/remind :fullscreen)
-        "s-t" (ewm-key #'org-timer-set-timer :fullscreen)
-        "s-l" (ewm-key #'org-store-link :fullscreen)
+        ("C-S-s-l" "noctalia msg session lock")
+        ("C-s-p" "noctalia msg session lock-and-suspend")
+        ("<print>" "noctalia msg screenshot-region")
+        ("s-<print>" "noctalia msg screenshot-region")
+        ("M-<print>" "noctalia msg screenshot-fullscreen")
+        ("C-<print>" "noctalia msg screenshot-fullscreen")
+        ("s-S" "noctalia msg screenshot-fullscreen")
+        ("<XF86AudioRaiseVolume>" "noctalia msg volume-up" :repeat)
+        ("<XF86AudioLowerVolume>" "noctalia msg volume-down" :repeat)
+        ("<XF86AudioMute>" "noctalia msg volume-mute")
+        ("<XF86MonBrightnessUp>" "noctalia msg brightness-up" :repeat)
+        ("<XF86MonBrightnessDown>" "noctalia msg brightness-down" :repeat)
+        ("s-x" "noctalia msg panel-toggle session")
+        ("s-b" "noctalia msg panel-toggle control-center")
+        ("s-T" "noctalia msg panel-toggle control-center notifications")
+        ("s-<f5>" "noctalia msg wallpaper-random")
+        ("s-<delete>" "noctalia msg plugin noctalia/screen_recorder:service all stop")
+        ("s-u" "d-menu")
+        ("s-B" "d-bookmark"))
+      "Keys of both window managers, as (KEY COMMAND FLAG...).
+    KEY uses erwm's names.  COMMAND is a command, or a shell command that
+    `erwm-utils-command' runs.  FLAG :repeat repeats the key under EWM;
+    erwm's keys need no flags.")
 
-        "s-z" #'d/ewm-scratch-toggle
-        "s-w" #'d/insert-bookmark-link     ; replaces the default `ewm-frame-close'
-        "s-W" #'d/firefox-history-insert
-        "s-`" #'d/insert-icon
-        "s-i" #'ewm-link-handler-unified
-        "s-o" #'ewm-handle-link
-        "s-d" #'ewm-launch                 ; replaces the default `ewm-launch-app'
-
-        "<swipe-4-down>"   #'ewm-screenshot
-        "s-<swipe-3-down>" #'ewm-floating-toggle
-
-        "C-S-s-l" (ewm--spawn "noctalia msg session lock")
-        "C-s-p"   (ewm--spawn "noctalia msg session lock-and-suspend")
-
-        "<Print>"   (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
-        "s-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-region") :fullscreen)
-        "M-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
-        "C-<Print>" (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
-        "s-S"       (ewm-key (ewm--spawn "noctalia msg screenshot-fullscreen") :fullscreen)
-
-        "<AudioRaiseVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-up") :fullscreen :repeat)
-        "<AudioLowerVolume>"   (ewm-key (ewm--spawn "noctalia msg volume-down") :fullscreen :repeat)
-        "<AudioMute>"          (ewm-key (ewm--spawn "noctalia msg volume-mute") :fullscreen :repeat)
-        "<MonBrightnessUp>"    (ewm-key (ewm--spawn "noctalia msg brightness-up") :fullscreen :repeat)
-        "<MonBrightnessDown>"  (ewm-key (ewm--spawn "noctalia msg brightness-down") :fullscreen :repeat)
-
-        "s-x"        (ewm--spawn "noctalia msg panel-toggle session")
-        "s-y"        (ewm--spawn "vicinae vicinae://extensions/vicinae/clipboard/history")
-        "s-u"        (ewm--spawn "d-menu")
-        "s-b"        (ewm--spawn "noctalia msg panel-toggle control-center")
-        "s-D"        (ewm--spawn "vicinae toggle")
-        "s-B"        (ewm--spawn "d-bookmark")
-        "s-T"        (ewm--spawn "noctalia msg panel-toggle control-center notifications")
-        "s-<f5>"     (ewm--spawn "noctalia msg wallpaper-random")
-        "s-<delete>" (ewm--spawn "noctalia msg plugin noctalia/screen_recorder:service all stop"))
-
-
-      (ewm--define-action ewm-screenshot
-        (spawn :command ("noctalia" "msg" "screenshot-region"))
-        "Take screenshot using noctalia.")
-      (add-to-list 'display-buffer-alist
-                   `(,(ewm-surface-match :app "mpv") ewm-display-buffer-floating
-                     (ewm-size . (500 . 200))))
-      (add-to-list 'display-buffer-alist
-                   '("\\`\\*ewm-edit "
-                     (ewm-display-buffer-floating)
-                     (ewm-size . (700 . 300))))
-
-      (defun d/ewm-scratch-toggle ()
-        "Toggle scratch buffer as scratch frame."
-        (interactive)
-        (let* ((buf (get-buffer-create "*scratch*"))
-               (win (get-buffer-window buf t))
-               (frame (and win (window-frame win))))
-          (if (and frame (frame-parameter frame 'ewm-floating))
-              (progn
-                (select-frame frame)
-                (delete-frame frame t))
-            (let* ((area (frame-monitor-workarea))
-                   (w 700) (h 300))
-              (pop-to-buffer
-               buf
-               `(ewm-display-buffer-floating
-                 (ewm-output . ,(frame-parameter nil 'ewm-output))
-                 (ewm-size . (,w . ,h))
-                 (ewm-position . (,(/ (- (nth 2 area) w) 2) . ,(/ (- (nth 3 area) h) 2)))))))))
-      )
+    (defun d/bind-desktop-keys (map key-name binding)
+      "Bind `d/desktop-keys' in MAP.
+    KEY-NAME turns a key name into MAP's name for it.  BINDING makes the
+    binding from a command and its flags."
+      (require 'erwm-utils)
+      (pcase-dolist (`(,key ,command . ,flags) d/desktop-keys)
+        (keymap-set map (funcall key-name key)
+                    (funcall binding
+                             (if (stringp command) (erwm-utils-command command) command)
+                             flags))))
   #+end_src
 
-- Command to Launch apps and easy to bind keys
-  Parse desktop actions and show for completing read to run.
-
-#+begin_src emacs-lisp
-  ;;; Unified launcher with PATH executables + .desktop actions
-  (require 'ewm-commands)
-
-  (defvar ewm-launcher-cache nil "Cache of (display-string . command) pairs.")
-
-  (defun ewm-launcher--run (cmd)
-    "Run CMD in its own systemd scope without selecting its window.
-  A scope inherits the calling environment, so no --setenv is needed."
-    (let ((ewm-launch-hint '(:quiet t)))
-      (start-process "ewm-launch" nil "systemd-run" "--user" "--scope" "--quiet"
-                     "--slice=app.slice" "--" "sh" "-c" cmd)))
-
-  (defun ewm-launcher--async (cmd &optional compile)
-    "Run CMD from `default-directory' in a buffer, with `compile' if COMPILE."
-    (let ((ewm-launch-hint '(:quiet t)))
-      (if compile (compile cmd) (async-shell-command cmd))))
-
-  (defun ewm-launcher--desktop-actions (file)
-    "Return Desktop Action entries from FILE as (\"App: Action\" . cmd) pairs."
-    (when (file-readable-p file)
-      (with-temp-buffer
-        (insert-file-contents file)
-        (let (app-name actions)
-          (when (re-search-forward "^\\[Desktop Entry\\]" nil t)
-            (let ((end (or (save-excursion (re-search-forward "^\\[" nil t)) (point-max))))
-              (when (re-search-forward "^Name=\\(.+\\)" end t)
-                (setq app-name (string-trim (match-string 1))))))
-          (goto-char (point-min))
-          (while (re-search-forward "^\\[Desktop Action .+?\\]" nil t)
-            (let ((start (point))
-                  (end   (or (save-excursion (re-search-forward "^\\[" nil t)) (point-max)))
-                  action-name action-exec)
-              (when (re-search-forward "^Name=\\(.+\\)" end t)
-                (setq action-name (string-trim (match-string 1))))
-              (goto-char start)
-              (when (re-search-forward "^Exec=\\(.+\\)" end t)
-                (setq action-exec (string-trim
-                                   (replace-regexp-in-string " %[uUfFdDnNickvm].*$" "" (match-string 1)))))
-              (when (and app-name action-name action-exec)
-                (push (cons (format "%s: %s" app-name action-name) action-exec) actions))))
-          (nreverse actions)))))
-
-  (defun ewm-launcher--build-cache ()
-    "Build cache of PATH executables + XDG desktop apps + desktop actions."
-    (require 'xdg)
-    (let (entries seen)
-      ;; PATH executables
-      (dolist (dir (seq-filter #'file-directory-p exec-path))
-        (dolist (file (directory-files dir nil "^[^.]"))
-          (let ((full (expand-file-name file dir)))
-            (when (and (file-regular-p full) (file-executable-p full)
-                       (>= (length file) 3) (not (member file seen)))
-              (push file seen)
-              (push (cons file file) entries)))))
-      ;; XDG desktop apps via ewm
-      (dolist (app (ewm-list-xdg-apps))
-        (let ((label (car app))
-              (cmd (string-trim (replace-regexp-in-string " %[uUfFdDnNickvm]" "" (cdr app)))))
-          (unless (member label seen)
-            (push label seen)
-            (push (cons label cmd) entries))))
-      ;; Desktop Actions from .desktop files
-      (dolist (dir (mapcar (lambda (d) (expand-file-name "applications" d)) (xdg-data-dirs)))
-        (dolist (file (when (file-directory-p dir) (directory-files dir t "\\.desktop$")))
-          (dolist (action (ewm-launcher--desktop-actions file))
-            (unless (member (car action) seen)
-              (push (car action) seen)
-              (push action entries)))))
-      (nreverse entries)))
-
-  (defun ewm-launch (&optional arg cmd)
-    "Launch an executable or desktop app chosen by completion, or CMD if given.
-  With \\[universal-argument] run it in an async buffer from `default-directory',
-  with a numeric or double prefix run it with `compile' instead."
-    (interactive "P")
-    (unless cmd
-      (unless ewm-launcher-cache
-        (setq ewm-launcher-cache (ewm-launcher--build-cache)))
-      (let ((input (completing-read "Run: " ewm-launcher-cache)))
-        (setq cmd (or (cdr (assoc input ewm-launcher-cache)) input))))
-    (cond ((null arg)      (ewm-launcher--run cmd))
-          ((equal arg '(4)) (ewm-launcher--async cmd))
-          (t               (ewm-launcher--async cmd t))))
-
-  (defun ewm-launcher-refresh ()
-    "Rebuild launcher cache."
-    (interactive)
-    (setq ewm-launcher-cache (ewm-launcher--build-cache))
-    (message "Launcher cache refreshed (%d entries)" (length ewm-launcher-cache)))
-#+end_src
-
-
-- Link handler to open in various forms
-#+begin_src emacs-lisp
-  ;;; Link handler
-
-  (defvar ewm-link-handlers
-    `(("Copy URL"                          . ,(lambda (url) (kill-new url)))
-      ("GlideFox Private window"           . "glide --private-window")
-      ("GlideFox Normal Window"            . "glide --new-tab")
-      ("Open via Brave"                    . "brave")
-      ("Open via Qutebrowser"              . "qutebrowser --target=tab-silent")
-      ("Open via Chromium"                 . "chromium")
-      ("Open via LibreWolf"                . "librewolf")
-      ("Open Search Engine"                . "d-search")
-      ("Bookmark Url with tags"            . "d-bookmark")
-      ("Get BibTex biblio reference"       . "d-bibtex")
-      ("Document Pdf/cbz Manga via Sioyek" . "sioyek")
-      ("Play Watch Stream HQ"              . "mpv -quiet")
-      ("Play Watch Stream LQ"              . "mpv --ytdl-format=18 -quiet")
-      ("Media YT Vid Download"             . (async "yt-dlp --embed-metadata --embed-subs -f 'bestvideo[height<=1080]+bestaudio' -P ~/Videos"))
-      ("Media Audio Music Download"        . (async "yt-dlp -P ~/Music -icx --embed-metadata"))
-      ("Download Files via Aria2c"         . (async "aria2c -j 6 -x 16 -c -d ~/Downloads"))
-      ("Misc Download"                     . (async "aria2c -j 6 -x 10 -c -d ~/Videos"))
-      ("Add Torrent via Transmission"      . (async "transmission-remote -a"))
-      ("Stream Podcast via Mpv"             . "mpv --ytdl-format=bestaudio --force-window --geometry=15% --title=podcast --vid=1")
-      ("Add Song to Mpd via yt-dlp"         . ,(lambda (url)
-         (ewm-launcher--run (format "mpc add \"$(yt-dlp -f bestaudio -g '%s')\"" url))))
-      ("Youtube Search Play Music"         . ,(lambda (url)
-         (ewm-launcher--run (format "mpc add \"$(yt-dlp -g 'ytsearch:%s')\"" url))))
-      ("View Image via swayimg"            . ,(lambda (url)
-         (let ((tmp "/tmp/ewm-image"))
-           (url-copy-file url tmp t)
-           (ewm-launcher--run (format "swayimg %s" tmp)))))
-      ("Torrent files via Aria"            . ,(lambda (url)
-         (ewm-launcher--run
-          (format "curl http://localhost:6800/jsonrpc -d '{\"jsonrpc\":\"2.0\",\"id\":\"someID\",\"method\":\"aria2.addUri\",\"params\":[\"token:ariatest\",[\"%s\"]]}'" url))))
-      ("CLI Youtube DL with Format Options" . ,(lambda (url)
-         (ewm-launcher--async
-          (format "yt-dlp -F '%s' && read -p 'Choose format: ' fmt && yt-dlp -f $fmt '%s'" url url)))))
-    "Alist of (label . handler) for link handling.
-  A handler is a function of the URL, a command string run in the background,
-  or (async COMMAND) run in a buffer from `default-directory'.")
-
-  (defun ewm-handle-link (url &rest _args)
-    "Handle URL with selected action from `ewm-link-handlers'."
-    (interactive (list (or (current-kill 0) (read-string "URL: "))))
-    (let* ((choice  (completing-read "Open with: " (mapcar #'car ewm-link-handlers)))
-           (handler (cdr (assoc choice ewm-link-handlers))))
-      (pcase handler
-        ((pred functionp) (funcall handler url))
-        (`(async ,cmd) (ewm-launcher--async (format "%s %s" cmd (shell-quote-argument url))))
-        (_ (ewm-launcher--run (format "%s %s" handler (shell-quote-argument url)))))))
-
-  (defun ewm-link-handler-unified ()
-    "Select link from clipboard, browser history, bookmarks, or manual entry."
-    (interactive)
-    (let* ((clip (current-kill 0))
-           (url  (pcase (completing-read "Link source: "
-                                         (list (format "Clipboard: %s" clip)
-                                               "Firefox History" "Bookmarks" "Manual Entry"))
-                   ((pred (string-prefix-p "Clipboard:")) clip)
-                   ("Firefox History" (d/firefox-history-insert t))
-                   ("Bookmarks"       (d/insert-bookmark-link t))
-                   (_                 (read-string "URL: ")))))
-      (when url (ewm-handle-link url))))
-#+end_src
-  
-
-- Unify link handling and URL completions
-#+begin_src emacs-lisp
-  (defun ewm-link-handler-unified ()
-    "Select link from clipboard, browser history, bookmarks, or manual entry."
-    (interactive)
-    (let* ((clip (current-kill 0))
-           (url  (pcase (completing-read "Link source: "
-                                         (list (format "Clipboard: %s" clip)
-                                               "Firefox History" "Bookmarks" "Manual Entry"))
-                   ((pred (string-prefix-p "Clipboard:")) clip)
-                   ("Firefox History" (d/firefox-history-insert t))
-                   ("Bookmarks"       (d/insert-bookmark-link t))
-                   (_                 (read-string "URL: ")))))
-      (when url (ewm-handle-link url))))
-#+end_src
-
-
-*** noctalia ewm actions
-
-#+begin_src emacs-lisp
-  ;;; Noctalia integration
-  (defun ewm--noctalia-msg (&rest args)
-    "Run `noctalia msg ARGS...' as a compositor spawn action."
-    (ewm-action-module (list 'spawn :command (append '("noctalia" "msg") args))))
-
-  (ewm--define-action ewm-noctalia-nightlight-toggle (spawn :command ("noctalia" "msg" "nightlight-toggle"))
-    "Toggle the night light schedule via noctalia.")
-
-  (ewm--define-action ewm-noctalia-notification-clear-active (spawn :command ("noctalia" "msg" "notification-clear-active"))
-    "Dismiss all active notifications via noctalia.")
-
-  (ewm--define-action ewm-noctalia-notification-clear-history (spawn :command ("noctalia" "msg" "notification-clear-history"))
-    "Clear notification history via noctalia.")
-
-  (ewm--define-action ewm-noctalia-screenshot-region (spawn :command ("noctalia" "msg" "screenshot-region"))
-    "Start an interactive region screenshot via noctalia.")
-
-  (ewm--define-action ewm-noctalia-screenshot-annotate (spawn :command ("noctalia" "msg" "screenshot-annotate"))
-    "Freeze the screen and annotate it via noctalia.")
-
-  (ewm--define-action ewm-noctalia-wallpaper-random (spawn :command ("noctalia" "msg" "wallpaper-random"))
-    "Switch to a random wallpaper via noctalia.")
-
-  (defun ewm-noctalia-wallpaper-set (path)
-    "Set the wallpaper for all outputs to PATH via noctalia."
-    (interactive "fWallpaper: ")
-    (ewm--noctalia-msg "wallpaper-set" (expand-file-name path)))
-#+end_src
-
-*** Completions Utilities for files
+**** Completions Utilities for files
 - Utility to read file and insert regexp return value as output
 
 #+begin_src emacs-lisp
@@ -6336,11 +6143,184 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
     (let ((icon (d/completing-read-file
                  '("~/d-git/d-bin/treasure/unicodes/emoji"
                    "~/d-git/d-bin/treasure/unicodes/icons")
-                 (rx bol (group nonl))
+                 (rx bol (group (+ (not space))))
                  "Icon: ")))
       (when icon (if return icon (insert icon)))))
 #+end_src
 
+
+
+
+
+
+**** Link handler for emacs
+
+#+begin_src emacs-lisp
+  (defvar d/link-handlers
+    `(("Copy URL" . kill-new)
+      ("GlideFox Private window" . "glide --private-window")
+      ("GlideFox Normal Window" . "glide --new-tab")
+      ("Open via Brave" . "brave")
+      ("Open via Qutebrowser" . "qutebrowser --target=tab-silent")
+      ("Open via Chromium" . "chromium")
+      ("Open via LibreWolf" . "librewolf")
+      ("Open Search Engine" . "d-search")
+      ("Bookmark Url with tags" . "d-bookmark")
+      ("Get BibTex biblio reference" . "d-bibtex")
+      ("Document Pdf/cbz Manga via Sioyek" . "sioyek")
+      ("Play Watch Stream HQ" . "mpv -quiet")
+      ("Play Watch Stream LQ" . "mpv --ytdl-format=18 -quiet")
+      ("Media YT Vid Download" . (async "yt-dlp --embed-metadata --embed-subs -f 'bestvideo[height<=1080]+bestaudio' -P ~/Videos"))
+      ("Media Audio Music Download" . (async "yt-dlp -P ~/Music -icx --embed-metadata"))
+      ("Download Files via Aria2c" . (async "aria2c -j 6 -x 16 -c -d ~/Downloads"))
+      ("Misc Download" . (async "aria2c -j 6 -x 10 -c -d ~/Videos"))
+      ("Add Torrent via Transmission" . (async "transmission-remote -a"))
+      ("Stream Podcast via Mpv" . "mpv --ytdl-format=bestaudio --force-window --geometry=15% --title=podcast --vid=1")
+      ("Add Song to Mpd via yt-dlp"
+       . ,(lambda (url) (erwm-utils-run (format "mpc add \"$(yt-dlp -f bestaudio -g %s)\""
+                                                (shell-quote-argument url)))))
+      ("Youtube Search Play Music"
+       . ,(lambda (url) (erwm-utils-run (format "mpc add \"$(yt-dlp -g %s)\""
+                                                (shell-quote-argument (concat "ytsearch:" url))))))
+      ("View Image via swayimg"
+       . ,(lambda (url) (url-copy-file url "/tmp/d-image" t)
+            (erwm-utils-run "swayimg /tmp/d-image")))
+      ("CLI Youtube DL with Format Options"
+       . ,(lambda (url)
+            (let ((url (shell-quote-argument url)))
+              (async-shell-command
+               (format "yt-dlp -F %s && read -p 'Choose format: ' fmt && yt-dlp -f $fmt %s"
+                       url url))))))
+    "Link actions: (LABEL . HANDLER).
+  HANDLER is a function of the URL, a shell command that gets the URL
+  after it, or (async COMMAND), run in a buffer.")
+
+  (defun d/handle-link (url)
+    "Run a chosen action of `d/link-handlers' on URL."
+    (interactive (list (or (current-kill 0) (read-string "URL: "))))
+    (require 'erwm-utils)
+    (let ((handler (cdr (assoc (completing-read "Open with: " d/link-handlers)
+                               d/link-handlers))))
+      (pcase handler
+        ((pred functionp) (funcall handler url))
+        (`(async ,command)
+         (async-shell-command (concat command " " (shell-quote-argument url))))
+        (_ (erwm-utils-run (concat handler " " (shell-quote-argument url)))))))
+
+  (defun d/handle-any-link ()
+    "Pick a link from the clipboard, browser history or bookmarks, and handle it."
+    (interactive)
+    (let* ((clip (current-kill 0 t))
+           (url (pcase (completing-read "Link source: "
+                                        (list (format "Clipboard: %s" clip)
+                                              "Firefox History" "Bookmarks" "Manual Entry"))
+                  ((pred (string-prefix-p "Clipboard:")) clip)
+                  ("Firefox History" (d/firefox-history-insert t))
+                  ("Bookmarks" (d/insert-bookmark-link t))
+                  (_ (read-string "URL: ")))))
+      (when url (d/handle-link url))))
+
+  (defun d/noctalia-wallpaper-set (file)
+    "Set the wallpaper of every output to FILE through noctalia."
+    (interactive "fWallpaper: ")
+    (require 'erwm-utils)
+    (erwm-utils-run (concat "noctalia msg wallpaper-set "
+                            (shell-quote-argument (expand-file-name file)))))
+#+end_src
+
+
+
+*** EWM
+:PROPERTIES:
+:CUSTOM_ID: ewm-emacs
+:UPSTREAM: https://codeberg.org/ezemtsov/ewm
+:header-args:emacs-lisp: :tangle foss/configs/d-emacs/init.el
+:END:
+- Why :: The Emacs side of EWM, where Emacs acts as the Wayland compositor: app launching from parsed desktop actions with completing-read and key binding helpers. The Nix side is under Desktop > Window managers.
+- Links :: [[https://codeberg.org/ezemtsov/ewm][ewm]]
+**** Config
+- The End game is here, Emacs becomes wayland compository. Everything behaves like emacs now.
+
+- EWM Config
+  #+begin_src emacs-lisp
+    (defun d/ewm-key-name (key)
+      "Return EWM's name for the erwm key name KEY."
+      (replace-regexp-in-string "<print>" "<Print>" (string-replace "<XF86" "<" key)
+                                t t))
+
+    (use-package ewm
+      :defer t
+      :hook
+      (ewm-mode . (lambda () (when ewm-mode (erwm-utils-run "noctalia"))))
+      (ewm-surface-mode . mode-line-invisible-mode)
+      :custom
+      (ewm-animations-enabled t)
+      (ewm-output-config '(("eDP-1" :scale 1.25 :enabled t) ("HDMI-A-1" :scale 1.5)))
+      (ewm-input-config
+       '((touchpad :natural-scroll t :tap t :dwt nil :accel-speed 0.5)
+         (mouse :accel-profile "flat" :accel-speed 0.6)
+         (keyboard :repeat-delay 500 :repeat-rate 100
+                   :xkb-layouts "us" :xkb-options "ctrl:nocaps")
+         (trackpoint :accel-speed 0.5)))
+      (ewm-idle 200)
+      (ewm-focus-follows-mouse t) (mouse-autoselect-window t) (ewm-mouse-follows-focus nil)
+      (ewm-cursor-auto-hide 5) (ewm-cursor-hide-when-typing t)
+      (ewm-unfocused-alpha 0.8)
+      :config
+      (dolist (key d/emacs-keys)
+        (keymap-set ewm-mode-map key (ewm-key :intercept)))
+      (keymap-unset ewm-mode-map "s-E")
+      (d/bind-desktop-keys ewm-mode-map #'d/ewm-key-name
+                           (lambda (command flags)
+                             (apply #'ewm-key command :fullscreen flags)))
+      (define-keymap :keymap ewm-mode-map
+        "s-s" #'erwm-utils-scratchpad-toggle
+        "<swipe-4-down>" (ewm-key (erwm-utils-command "noctalia msg screenshot-region"))
+        "s-<swipe-3-down>" #'ewm-floating-toggle)
+      ;; The scratchpad toggle floats through this rule under EWM (not tested).
+      (add-to-list 'display-buffer-alist
+                   '("\\`\\*scratch\\*\\'" (ewm-display-buffer-floating)
+                     (ewm-size . (700 . 300))))
+      (add-to-list 'display-buffer-alist
+                   `(,(ewm-surface-match :app "mpv") ewm-display-buffer-floating
+                     (ewm-size . (500 . 200))))
+      (add-to-list 'display-buffer-alist
+                   '("\\`\\*ewm-edit " (ewm-display-buffer-floating)
+                     (ewm-size . (700 . 300)))))
+  #+end_src
+
+
+*** ERWM - Emacs river WM
+:PROPERTIES:
+:CUSTOM_ID: erwm
+:UPSTREAM: https://github.com/idlip/erwm
+:header-args: :tangle foss/configs/d-emacs/init.el
+:END:
+- Why :: My owm emacs WM based on river with sane defaults and batteries.
+
+**** Config
+#+begin_src emacs-lisp
+  (use-package erwm
+    :commands erwm-mode
+    :hook
+    (erwm-mode . (lambda () (when erwm-mode (erwm-utils-run "noctalia"))))
+    (erwm-app-mode . mode-line-invisible-mode)
+    :custom
+    (erwm-emacs-keys d/emacs-keys)
+    (erwm-output-config '(("eDP-1" :scale 1.25) ("HDMI-A-1" :scale 1.5)))
+    (erwm-input-config
+     '((touchpad :tap t :natural-scroll t :dwt nil :accel-speed 0.5)
+       (mouse :accel-profile flat :accel-speed 0.6)
+       (keyboard :repeat-delay 500 :repeat-rate 200)))
+    :config
+    ;; Defaults already cover s-f, S-s-SPC, s-s, s-e, s-RET, s-TAB, tabs,
+    ;; windmove and media keys; s-ESC is passthrough.
+    (d/bind-desktop-keys erwm-mode-map #'identity
+                         (lambda (command _flags) command))
+    (add-to-list 'display-buffer-alist
+                 `(,(erwm-app-match :app-id "mpv")
+                   (erwm-display-buffer-floating (erwm-size . (500 . 200))))))
+#+end_src
 
 * Browser :: Glide :ts:
 :PROPERTIES:
@@ -7370,6 +7350,26 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
   }
 #+end_src
 
+- Move tabs in stack order
+  #+begin_src js :tangle ~/.config/glide/glide.ts
+    async function move_active_tab(direction: -1 | 1): Promise<void> {
+        const current = await glide.tabs.active();
+        if (current.pinned) return;
+        const index = (current.index ?? 0) + direction;
+        if (index < 0) return;
+        await browser.tabs.move(current.id!, { index });
+    }
+
+    glide.excmds.create(
+        { name: "tab_move_left", description: "Move current tab one position left" },
+        async () => move_active_tab(-1)
+    );
+    glide.excmds.create(
+        { name: "tab_move_right", description: "Move current tab one position right" },
+        async () => move_active_tab(1)
+    );
+  #+end_src
+
 - Call everything as =M-x= callable commands (excmds)
 #+begin_src js :tangle ~/.config/glide/glide.ts
   function setup_excmds() {
@@ -7516,18 +7516,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       // Scrolling
       glide.keymaps.set("normal", "<A-[>", "scroll_top");
       glide.keymaps.set("normal", "<A-]>", "scroll_bottom");
-
-      glide.keymaps.set("normal", "<C-v>", async () => {
-          await glide.content.execute(function scroll_down() {
-              window.scrollBy({ top: window.innerHeight / 2, behavior: 'smooth' })
-          }, { tab_id: await glide.tabs.active() })
-      });
-
-      glide.keymaps.set("normal", "<A-v>", async () => {
-          await glide.content.execute(function scroll_up() {
-              window.scrollBy({ top: -window.innerHeight / 2, behavior: 'smooth' })
-          }, { tab_id: await glide.tabs.active() })
-      });
+      glide.keymaps.set("normal", "<C-v>", "scroll_half_page_down");
+      glide.keymaps.set("normal", "<A-v>", "scroll_half_page_up");
 
       glide.keymaps.set("normal", "^", "go_up");
       glide.keymaps.set("normal", "]", "go_next");
@@ -7621,6 +7611,8 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
       glide.keymaps.set(["normal", "insert"], "<C-S-i>", () =>
           glide.keys.send("<C-S-i>", { skip_mappings: true }),
       );
+      glide.keymaps.set(["normal", "insert"], "<A-S-p>", "tab_move_left");
+      glide.keymaps.set(["normal", "insert"], "<A-S-n>", "tab_move_right");
   }
 #+end_src
 
@@ -7660,7 +7652,16 @@ https://list.orgmode.org/8734e756bn.fsf@gnu.org/T/#u
 
   #+begin_src nix
     {
-      home.packages = [ inputs.glide.packages.x86_64-linux.default ];
+      home.packages = [ inputs.glide.packages.x86_64-linux.default
+                        (pkgs.appimageTools.wrapType2 {
+                          pname = "nyxt";
+                          version = "5.3.3";
+                          src = pkgs.fetchurl {
+                            url = "https://github.com/atlas-engineer/nyxt/releases/download/5.3.3/Nyxt-5.3.3-x86_64.AppImage";
+                            sha256 = "8b2c7e7afbd25a313071a16f24223f28d7789e3720f13bc736881eb23697238f";
+                          };
+                        })
+                      ];
       programs.librewolf = {
         enable = true;
         profiles.ihome = {

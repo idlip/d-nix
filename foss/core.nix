@@ -362,8 +362,34 @@
         enable = true;
         extraEmacsArgs = "";
         emacsPackage = config.home-manager.users.${vars.username}.programs.emacs.finalPackage;
-        withSkia = true; # pwayl >> pgtk
       };
+  }
+  {
+    environment.systemPackages = [ pkgs.river pkgs.wl-clipboard-rs ];
+    xdg.portal = {
+      enable = true;
+      wlr.enable = true;
+      wlr.settings.screencast = {
+        chooser_type = "dmenu";
+        chooser_cmd = ''emacsclient --eval "(erwm-choose-screen-share \"$(base64 -w0)\")" | tr -d '"' | base64 -d'';
+      };
+      extraPortals = [
+        pkgs.xdg-desktop-portal-gtk
+        (pkgs.writeTextDir "share/xdg-desktop-portal/portals/erwm.portal" ''
+          [portal]
+          DBusName=org.freedesktop.impl.portal.desktop.erwm
+          Interfaces=org.freedesktop.impl.portal.FileChooser;
+        '')
+      ];
+      config.erwm = {
+        default = [ "gtk" ];
+        "org.freedesktop.impl.portal.FileChooser" = [ "erwm" ];
+        "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
+        "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
+      };
+    };
+    systemd.user.services.xdg-desktop-portal-wlr.path = [ config.home-manager.users.dev.programs.emacs.package ];   # emacsclient for the chooser
+    environment.sessionVariables.XKB_DEFAULT_OPTIONS = "ctrl:nocaps";  # river reads it at start
   }
   {
     fonts = {
